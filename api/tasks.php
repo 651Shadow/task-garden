@@ -16,7 +16,7 @@ require_once __DIR__ . '/db.php';
 const ALLOWED_PLANTS = ['sunflower', 'lavender', 'tulip', 'fern', 'bonsai', 'cactus'];
 const ALLOWED_PRIORITIES = ['low', 'medium', 'high'];
 
-function respond(array $payload, int $status = 200): void
+function respond(array $payload, int $status = 200): never
 {
     http_response_code($status);
     echo json_encode($payload, JSON_UNESCAPED_UNICODE);
@@ -31,6 +31,12 @@ function get_json_body(): array
     }
     $decoded = json_decode($raw, true);
     return is_array($decoded) ? $decoded : [];
+}
+
+function sanitize_enum(string $value, array $allowed, string $default): string
+{
+    $clean = strtolower(trim($value));
+    return in_array($clean, $allowed, true) ? $clean : $default;
 }
 
 function normalize_task(array $row): array
@@ -49,16 +55,46 @@ function normalize_task(array $row): array
     ];
 }
 
-function sanitize_plant(string $plant): string
+function fetch_task(PDO $pdo, int $id): ?array
 {
-    $clean = strtolower(trim($plant));
-    return in_array($clean, ALLOWED_PLANTS, true) ? $clean : 'sunflower';
+    $stmt = $pdo->prepare('SELECT * FROM tasks WHERE id = :id');
+    $stmt->execute([':id' => $id]);
+    $row = $stmt->fetch();
+    return $row ?: null;
 }
 
-function sanitize_priority(string $priority): string
+function extract_task_fields(array $body, string $now, ?array $existing = null): array
 {
-    $clean = strtolower(trim($priority));
-    return in_array($clean, ALLOWED_PRIORITIES, true) ? $clean : 'medium';
+    $pick = static fn(string $key, mixed $default) => array_key_exists($key, $body)
+        ? $body[$key]
+        : ($existing[$key] ?? $default);
+
+    $title = trim((string) $pick('title', ''));
+    if ($title === '') {
+        respond(['ok' => false, 'error' => 'Task title is required.'], 400);
+    }
+
+    $wasCompleted = $existing !== null && ((int) $existing['completed']) === 1;
+    $completed = !empty($pick('completed', 0)) ? 1 : 0;
+
+    if ($completed === 0) {
+        $completedAt = null;
+    } elseif ($wasCompleted) {
+        $completedAt = $existing['completed_at'];
+    } else {
+        $completedAt = $body['completed_at'] ?? $now;
+    }
+
+    return [
+        ':title'        => mb_substr($title, 0, 255),
+        ':notes'        => mb_substr(trim((string) $pick('notes', '')), 0, 2000),
+        ':category'     => mb_substr(trim((string) $pick('category', 'Personal')) ?: 'Personal', 0, 50),
+        ':plant_type'   => sanitize_enum((string) $pick('plant_type', 'sunflower'), ALLOWED_PLANTS, 'sunflower'),
+        ':priority'     => sanitize_enum((string) $pick('priority', 'medium'), ALLOWED_PRIORITIES, 'medium'),
+        ':completed'    => $completed,
+        ':completed_at' => $completedAt,
+        ':updated_at'   => $now,
+    ];
 }
 
 try {
@@ -67,56 +103,22 @@ try {
     $now = gmdate('Y-m-d H:i:s');
 
     if ($method === 'GET') {
-        $stmt = $pdo->query('SELECT * FROM tasks ORDER BY completed ASC, id DESC');
-        $rows = $stmt->fetchAll();
-        $tasks = array_map('normalize_task', $rows);
-        respond([
-            'ok'     => true,
-            'engine' => $engine,
-            'tasks'  => $tasks,
-        ]);
+        $rows = $pdo->query('SELECT * FROM tasks ORDER BY completed ASC, id DESC')->fetchAll();
+        respond(['ok' => true, 'engine' => $engine, 'tasks' => array_map('normalize_task', $rows)]);
     }
 
     if ($method === 'POST') {
-        $body = get_json_body();
-        $title = trim((string) ($body['title'] ?? ''));
-        if ($title === '') {
-            respond(['ok' => false, 'error' => 'Task title is required.'], 400);
-        }
-
-        $notes     = trim((string) ($body['notes'] ?? ''));
-        $category  = trim((string) ($body['category'] ?? 'Personal')) ?: 'Personal';
-        $plantType = sanitize_plant((string) ($body['plant_type'] ?? 'sunflower'));
-        $priority  = sanitize_priority((string) ($body['priority'] ?? 'medium'));
-        $completed = !empty($body['completed']) ? 1 : 0;
-        $completedAt = $completed ? ($body['completed_at'] ?? $now) : null;
+        $fields = extract_task_fields(get_json_body(), $now);
+        $fields[':created_at'] = $now;
 
         $stmt = $pdo->prepare(
             'INSERT INTO tasks (title, notes, category, plant_type, priority, completed, completed_at, created_at, updated_at)
              VALUES (:title, :notes, :category, :plant_type, :priority, :completed, :completed_at, :created_at, :updated_at)'
         );
-        $stmt->execute([
-            ':title'        => mb_substr($title, 0, 255),
-            ':notes'        => mb_substr($notes, 0, 2000),
-            ':category'     => mb_substr($category, 0, 50),
-            ':plant_type'   => $plantType,
-            ':priority'     => $priority,
-            ':completed'    => $completed,
-            ':completed_at' => $completedAt,
-            ':created_at'   => $now,
-            ':updated_at'   => $now,
-        ]);
+        $stmt->execute($fields);
 
-        $id = (int) $pdo->lastInsertId();
-        $fetch = $pdo->prepare('SELECT * FROM tasks WHERE id = :id');
-        $fetch->execute([':id' => $id]);
-        $created = $fetch->fetch();
-
-        respond([
-            'ok'     => true,
-            'engine' => $engine,
-            'task'   => normalize_task($created),
-        ], 201);
+        $created = fetch_task($pdo, (int) $pdo->lastInsertId());
+        respond(['ok' => true, 'engine' => $engine, 'task' => normalize_task($created)], 201);
     }
 
     if ($method === 'PUT' || $method === 'PATCH') {
@@ -126,81 +128,32 @@ try {
             respond(['ok' => false, 'error' => 'Valid task id is required.'], 400);
         }
 
-        $existingStmt = $pdo->prepare('SELECT * FROM tasks WHERE id = :id');
-        $existingStmt->execute([':id' => $id]);
-        $existing = $existingStmt->fetch();
-        if (!$existing) {
+        $existing = fetch_task($pdo, $id);
+        if ($existing === null) {
             respond(['ok' => false, 'error' => 'Task not found.'], 404);
         }
 
-        $title = array_key_exists('title', $body)
-            ? trim((string) $body['title'])
-            : (string) $existing['title'];
-        if ($title === '') {
-            respond(['ok' => false, 'error' => 'Task title cannot be empty.'], 400);
-        }
-
-        $notes = array_key_exists('notes', $body)
-            ? trim((string) $body['notes'])
-            : (string) ($existing['notes'] ?? '');
-        $category = array_key_exists('category', $body)
-            ? (trim((string) $body['category']) ?: 'Personal')
-            : (string) $existing['category'];
-        $plantType = array_key_exists('plant_type', $body)
-            ? sanitize_plant((string) $body['plant_type'])
-            : (string) $existing['plant_type'];
-        $priority = array_key_exists('priority', $body)
-            ? sanitize_priority((string) $body['priority'])
-            : (string) $existing['priority'];
-
-        $wasCompleted = ((int) $existing['completed']) === 1;
-        $completed = array_key_exists('completed', $body)
-            ? (!empty($body['completed']) ? 1 : 0)
-            : (int) $existing['completed'];
-
-        $completedAt = $existing['completed_at'];
-        if ($completed === 1 && !$wasCompleted) {
-            $completedAt = $now;
-        } elseif ($completed === 0) {
-            $completedAt = null;
-        }
+        $fields = extract_task_fields($body, $now, $existing);
+        $fields[':id'] = $id;
 
         $stmt = $pdo->prepare(
             'UPDATE tasks
-             SET title = :title,
-                 notes = :notes,
-                 category = :category,
-                 plant_type = :plant_type,
-                 priority = :priority,
-                 completed = :completed,
-                 completed_at = :completed_at,
-                 updated_at = :updated_at
+             SET title = :title, notes = :notes, category = :category, plant_type = :plant_type,
+                 priority = :priority, completed = :completed, completed_at = :completed_at, updated_at = :updated_at
              WHERE id = :id'
         );
-        $stmt->execute([
-            ':title'        => mb_substr($title, 0, 255),
-            ':notes'        => mb_substr($notes, 0, 2000),
-            ':category'     => mb_substr($category, 0, 50),
-            ':plant_type'   => $plantType,
-            ':priority'     => $priority,
-            ':completed'    => $completed,
-            ':completed_at' => $completedAt,
-            ':updated_at'   => $now,
-            ':id'           => $id,
-        ]);
+        $stmt->execute($fields);
 
-        $fetch = $pdo->prepare('SELECT * FROM tasks WHERE id = :id');
-        $fetch->execute([':id' => $id]);
-        $updated = $fetch->fetch();
-
-        respond([
-            'ok'     => true,
-            'engine' => $engine,
-            'task'   => normalize_task($updated),
-        ]);
+        $updated = fetch_task($pdo, $id);
+        respond(['ok' => true, 'engine' => $engine, 'task' => normalize_task($updated)]);
     }
 
     if ($method === 'DELETE') {
+        if (($_GET['completed'] ?? '') === '1') {
+            $deleted = $pdo->exec('DELETE FROM tasks WHERE completed = 1');
+            respond(['ok' => true, 'engine' => $engine, 'deleted' => (int) $deleted]);
+        }
+
         $body = get_json_body();
         $id = (int) ($_GET['id'] ?? ($body['id'] ?? 0));
         if ($id <= 0) {
@@ -209,22 +162,15 @@ try {
 
         $stmt = $pdo->prepare('DELETE FROM tasks WHERE id = :id');
         $stmt->execute([':id' => $id]);
-
         if ($stmt->rowCount() === 0) {
             respond(['ok' => false, 'error' => 'Task not found.'], 404);
         }
 
-        respond([
-            'ok'     => true,
-            'engine' => $engine,
-            'id'     => $id,
-        ]);
+        respond(['ok' => true, 'engine' => $engine, 'id' => $id]);
     }
 
     respond(['ok' => false, 'error' => 'Method not allowed.'], 405);
 } catch (Throwable $e) {
-    respond([
-        'ok'    => false,
-        'error' => 'Server error: ' . $e->getMessage(),
-    ], 500);
+    error_log('Task Garden API error: ' . $e->getMessage());
+    respond(['ok' => false, 'error' => 'Internal server error.'], 500);
 }

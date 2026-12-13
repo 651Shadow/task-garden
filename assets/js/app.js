@@ -3,115 +3,91 @@
 
   const API_URL = 'api/tasks.php';
   const STORAGE_KEY = 'task_garden_tasks_v1';
+  const Plants = window.TaskGardenPlants;
 
-  const PLANT_CATALOG = {
-    sunflower: { label: 'Sunflower', accent: 'text-amber-700', pot: '#C86D51' },
-    lavender:  { label: 'Lavender', accent: 'text-purple-700', pot: '#B96B5A' },
-    tulip:     { label: 'Tulip', accent: 'text-rose-700', pot: '#C86D51' },
-    fern:      { label: 'Emerald Fern', accent: 'text-emerald-700', pot: '#B56248' },
-    bonsai:    { label: 'Blossom Bonsai', accent: 'text-pink-700', pot: '#6E4C3E' },
-    cactus:    { label: 'Desert Cactus', accent: 'text-teal-700', pot: '#D27A58' }
-  };
+  const GARDEN_STAGES = [
+    { min: 6, badge: 'Botanical Sanctuary', subtitle: '>full bloom achieved >certified /gdn/ master' },
+    { min: 3, badge: 'Blooming Board', subtitle: '>catalog filling up nicely >based productivity' },
+    { min: 1, badge: 'Sprouting Patch', subtitle: '>plants are sprouting >keep clearing threads to grow /gdn/' },
+    { min: 0, badge: 'Seedling Bed', subtitle: '>complete a task on the left to sprout your first plant' }
+  ];
 
-  // Application State
+  const SYNC_CLASSES = ['sync-pill--loading', 'sync-pill--synced', 'sync-pill--offline'];
+
   let tasks = [];
   let activeFilter = 'all';
   let searchQuery = '';
   let pendingDeleteId = null;
-  let knownGrownIds = new Set();
   let dbEngine = null;
+  const knownGrownIds = new Set();
 
-  // DOM References
+  const byId = (id) => document.getElementById(id);
+
   const dom = {
-    addForm: document.getElementById('addTaskForm'),
-    taskTitle: document.getElementById('taskTitle'),
-    taskCategory: document.getElementById('taskCategory'),
-    taskPlant: document.getElementById('taskPlant'),
-    taskPriority: document.getElementById('taskPriority'),
-    taskNotes: document.getElementById('taskNotes'),
-    selectedPlantLabel: document.getElementById('selectedPlantLabel'),
-    taskList: document.getElementById('taskList'),
-    taskEmptyState: document.getElementById('taskEmptyState'),
-    taskSearch: document.getElementById('taskSearch'),
+    addForm: byId('addTaskForm'),
+    taskTitle: byId('taskTitle'),
+    taskCategory: byId('taskCategory'),
+    taskPlant: byId('taskPlant'),
+    taskPriority: byId('taskPriority'),
+    taskNotes: byId('taskNotes'),
+    selectedPlantLabel: byId('selectedPlantLabel'),
+    taskList: byId('taskList'),
+    taskEmptyState: byId('taskEmptyState'),
+    taskSearch: byId('taskSearch'),
     filterButtons: document.querySelectorAll('[data-filter]'),
-    clearCompletedBtn: document.getElementById('clearCompletedBtn'),
+    clearCompletedBtn: byId('clearCompletedBtn'),
 
-    // Stats
-    statTotal: document.getElementById('statTotal'),
-    statActive: document.getElementById('statActive'),
-    statCompleted: document.getElementById('statCompleted'),
-    statPercent: document.getElementById('statPercent'),
-    statProgressBar: document.getElementById('statProgressBar'),
+    statTotal: byId('statTotal'),
+    statActive: byId('statActive'),
+    statCompleted: byId('statCompleted'),
+    statPercent: byId('statPercent'),
+    statProgressBar: byId('statProgressBar'),
 
-    // Garden
-    gardenCanvas: document.getElementById('gardenCanvas'),
-    gardenBed: document.getElementById('gardenBed'),
-    gardenEmptyState: document.getElementById('gardenEmptyState'),
-    gardenStageBadge: document.getElementById('gardenStageBadge'),
-    gardenSubtitle: document.getElementById('gardenSubtitle'),
-    gardenPlantSummary: document.getElementById('gardenPlantSummary'),
-    gardenSpeciesSummary: document.getElementById('gardenSpeciesSummary'),
-    gardenSun: document.getElementById('gardenSun'),
+    gardenBed: byId('gardenBed'),
+    gardenEmptyState: byId('gardenEmptyState'),
+    gardenStageBadge: byId('gardenStageBadge'),
+    gardenSubtitle: byId('gardenSubtitle'),
+    gardenPlantSummary: byId('gardenPlantSummary'),
+    gardenSpeciesSummary: byId('gardenSpeciesSummary'),
+    gardenSun: byId('gardenSun'),
 
-    // Sync
-    syncStatusBadge: document.getElementById('syncStatusBadge'),
-    syncStatusText: document.getElementById('syncStatusText'),
-    syncNowBtn: document.getElementById('syncNowBtn'),
+    syncStatusBadge: byId('syncStatusBadge'),
+    syncStatusText: byId('syncStatusText'),
+    syncNowBtn: byId('syncNowBtn'),
 
-    // Edit Modal
-    editModalEl: document.getElementById('editTaskModal'),
-    editForm: document.getElementById('editTaskForm'),
-    editTaskId: document.getElementById('editTaskId'),
-    editTaskTitle: document.getElementById('editTaskTitle'),
-    editTaskNotes: document.getElementById('editTaskNotes'),
-    editTaskCategory: document.getElementById('editTaskCategory'),
-    editTaskPlant: document.getElementById('editTaskPlant'),
-    editTaskPriority: document.getElementById('editTaskPriority'),
-    editTaskCompleted: document.getElementById('editTaskCompleted'),
+    editForm: byId('editTaskForm'),
+    editTaskId: byId('editTaskId'),
+    editTaskTitle: byId('editTaskTitle'),
+    editTaskNotes: byId('editTaskNotes'),
+    editTaskCategory: byId('editTaskCategory'),
+    editTaskPlant: byId('editTaskPlant'),
+    editTaskPriority: byId('editTaskPriority'),
+    editTaskCompleted: byId('editTaskCompleted'),
 
-    // Delete Modal
-    deleteModalEl: document.getElementById('deleteTaskModal'),
-    deleteTaskTitlePreview: document.getElementById('deleteTaskTitlePreview'),
-    deletePlantWarning: document.getElementById('deletePlantWarning'),
-    confirmDeleteBtn: document.getElementById('confirmDeleteBtn'),
+    deleteTaskTitlePreview: byId('deleteTaskTitlePreview'),
+    deletePlantWarning: byId('deletePlantWarning'),
+    confirmDeleteBtn: byId('confirmDeleteBtn'),
 
-    // Plant Detail Modal
-    plantDetailModalEl: document.getElementById('plantDetailModal'),
-    plantDetailIllustration: document.getElementById('plantDetailIllustration'),
-    plantDetailSpecies: document.getElementById('plantDetailSpecies'),
-    plantDetailTitle: document.getElementById('plantDetailModalLabel'),
-    plantDetailNotes: document.getElementById('plantDetailNotes'),
-    plantDetailMeta: document.getElementById('plantDetailMeta'),
+    plantDetailIllustration: byId('plantDetailIllustration'),
+    plantDetailSpecies: byId('plantDetailSpecies'),
+    plantDetailTitle: byId('plantDetailModalLabel'),
+    plantDetailNotes: byId('plantDetailNotes'),
+    plantDetailMeta: byId('plantDetailMeta'),
 
-    // Toast
-    toastEl: document.getElementById('appToast'),
-    toastBody: document.getElementById('appToastBody')
+    toastBody: byId('appToastBody')
   };
 
-  const editModal = new bootstrap.Modal(dom.editModalEl);
-  const deleteModal = new bootstrap.Modal(dom.deleteModalEl);
-  const plantDetailModal = new bootstrap.Modal(dom.plantDetailModalEl);
-  const appToast = new bootstrap.Toast(dom.toastEl, { delay: 2600 });
+  const editModal = new bootstrap.Modal(byId('editTaskModal'));
+  const deleteModal = new bootstrap.Modal(byId('deleteTaskModal'));
+  const plantDetailModal = new bootstrap.Modal(byId('plantDetailModal'));
+  const appToast = new bootstrap.Toast(byId('appToast'), { delay: 2600 });
 
-  // ---------- Utility Helpers ----------
+  const findTask = (id) => tasks.find((t) => Number(t.id) === Number(id));
+  const findTaskIndex = (id) => tasks.findIndex((t) => Number(t.id) === Number(id));
 
-  function showToast(message) {
-    dom.toastBody.textContent = message;
-    appToast.show();
-  }
-
-  function setSyncState(state, detail) {
-    dom.syncStatusBadge.classList.remove('sync-pill--loading', 'sync-pill--synced', 'sync-pill--offline');
-    if (state === 'synced') {
-      dom.syncStatusBadge.classList.add('sync-pill--synced');
-      dom.syncStatusText.textContent = detail || 'Synced with DB';
-    } else if (state === 'offline') {
-      dom.syncStatusBadge.classList.add('sync-pill--offline');
-      dom.syncStatusText.textContent = detail || 'Offline (localStorage)';
-    } else {
-      dom.syncStatusBadge.classList.add('sync-pill--loading');
-      dom.syncStatusText.textContent = detail || 'Syncing…';
-    }
+  function formatGreentext(text) {
+    if (!text) return '';
+    return text.startsWith('>') ? text : `>${text}`;
   }
 
   function escapeHtml(str) {
@@ -123,11 +99,26 @@
       .replace(/'/g, '&#39;');
   }
 
-  function getPlantInfo(type) {
-    return PLANT_CATALOG[type] || PLANT_CATALOG.sunflower;
+  function showToast(message) {
+    dom.toastBody.textContent = message;
+    appToast.show();
   }
 
-  // ---------- localStorage Persistence ----------
+  function setSyncState(state, detail) {
+    dom.syncStatusBadge.classList.remove(...SYNC_CLASSES);
+    const mode = state === 'synced' || state === 'offline' ? state : 'loading';
+    dom.syncStatusBadge.classList.add(`sync-pill--${mode}`);
+
+    if (detail) {
+      dom.syncStatusText.textContent = detail;
+    } else if (mode === 'synced') {
+      dom.syncStatusText.textContent = `Synced (${(dbEngine || 'db').toUpperCase()})`;
+    } else if (mode === 'offline') {
+      dom.syncStatusText.textContent = 'Offline (localStorage)';
+    } else {
+      dom.syncStatusText.textContent = 'Syncing…';
+    }
+  }
 
   function saveToLocalStorage() {
     try {
@@ -139,23 +130,15 @@
 
   function loadFromLocalStorage() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
+      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
       return Array.isArray(parsed) ? parsed : [];
-    } catch (err) {
-      console.warn('localStorage read failed:', err);
+    } catch {
       return [];
     }
   }
 
-  // ---------- AJAX API Sync ----------
-
   async function apiRequest(method, body = null, query = '') {
-    const options = {
-      method,
-      headers: { 'Content-Type': 'application/json' }
-    };
+    const options = { method, headers: { 'Content-Type': 'application/json' } };
     if (body !== null) {
       options.body = JSON.stringify(body);
     }
@@ -170,55 +153,52 @@
     return data;
   }
 
+  function commitLocalState() {
+    saveToLocalStorage();
+    renderAll();
+  }
+
   async function syncWithServer({ pushLocalIfEmpty = true } = {}) {
     setSyncState('loading', 'Syncing with database…');
     try {
-      const data = await apiRequest('GET');
-      const serverTasks = data.tasks || [];
+      const { tasks: serverTasks = [] } = await apiRequest('GET');
 
-      // If DB is empty but localStorage has unsynced tasks, push them up via AJAX
       if (pushLocalIfEmpty && serverTasks.length === 0 && tasks.length > 0) {
-        const synced = [];
-        for (const localTask of tasks) {
-          const created = await apiRequest('POST', {
-            title: localTask.title,
-            notes: localTask.notes,
-            category: localTask.category,
-            plant_type: localTask.plant_type,
-            priority: localTask.priority,
-            completed: localTask.completed,
-            completed_at: localTask.completed_at
-          });
-          synced.push(created.task);
-        }
-        tasks = synced;
+        const created = await Promise.all(
+          tasks.map((t) => apiRequest('POST', {
+            title: t.title,
+            notes: t.notes,
+            category: t.category,
+            plant_type: t.plant_type,
+            priority: t.priority,
+            completed: t.completed,
+            completed_at: t.completed_at
+          }))
+        );
+        tasks = created.map((res) => res.task);
       } else {
         tasks = serverTasks;
       }
 
-      saveToLocalStorage();
-      setSyncState('synced', `Synced (${(dbEngine || 'db').toUpperCase()})`);
-      renderAll();
+      setSyncState('synced');
+      commitLocalState();
     } catch (err) {
       console.warn('Database sync unavailable, using localStorage:', err);
-      setSyncState('offline', 'Offline (localStorage)');
+      setSyncState('offline');
       renderAll();
     }
   }
 
-  // ---------- CRUD Operations ----------
-
   async function createTask(payload) {
     try {
       setSyncState('loading', 'Saving task…');
-      const data = await apiRequest('POST', payload);
-      tasks.unshift(data.task);
-      saveToLocalStorage();
-      setSyncState('synced', `Synced (${(dbEngine || 'db').toUpperCase()})`);
-      renderAll();
-      showToast(`Planted "${data.task.title}" in your task list.`);
-    } catch (err) {
-      // Fallback to localStorage-only mode when offline
+      const { task } = await apiRequest('POST', payload);
+      tasks.unshift(task);
+      setSyncState('synced');
+      commitLocalState();
+      showToast(`Planted "${task.title}" in your task list.`);
+    } catch {
+      const now = new Date().toISOString();
       const localTask = {
         id: Date.now(),
         title: payload.title,
@@ -228,63 +208,61 @@
         priority: payload.priority || 'medium',
         completed: false,
         completed_at: null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
+        created_at: now,
+        updated_at: now
       };
       tasks.unshift(localTask);
-      saveToLocalStorage();
       setSyncState('offline', 'Saved locally (offline)');
-      renderAll();
+      commitLocalState();
       showToast(`Saved "${localTask.title}" locally.`);
     }
   }
 
   async function updateTask(id, updates) {
-    const idx = tasks.findIndex((t) => Number(t.id) === Number(id));
+    const idx = findTaskIndex(id);
     if (idx === -1) return;
 
-    const previous = { ...tasks[idx] };
-    const optimistic = {
+    const previous = tasks[idx];
+    const nextCompletedAt = updates.completed
+      ? (previous.completed_at || new Date().toISOString())
+      : (updates.completed === false ? null : previous.completed_at);
+
+    tasks[idx] = {
       ...previous,
       ...updates,
-      completed_at: updates.completed
-        ? (previous.completed_at || new Date().toISOString())
-        : (updates.completed === false ? null : previous.completed_at),
+      completed_at: nextCompletedAt,
       updated_at: new Date().toISOString()
     };
-
-    tasks[idx] = optimistic;
-    saveToLocalStorage();
-    renderAll();
+    commitLocalState();
 
     try {
       setSyncState('loading', 'Syncing update…');
-      const data = await apiRequest('PUT', { id: Number(id), ...updates });
-      tasks[idx] = data.task;
-      saveToLocalStorage();
-      setSyncState('synced', `Synced (${(dbEngine || 'db').toUpperCase()})`);
-      renderAll();
-    } catch (err) {
+      const { task } = await apiRequest('PUT', { id: Number(id), ...updates });
+      const liveIdx = findTaskIndex(id);
+      if (liveIdx !== -1) {
+        tasks[liveIdx] = task;
+      }
+      setSyncState('synced');
+      commitLocalState();
+    } catch {
       setSyncState('offline', 'Updated locally (offline)');
     }
   }
 
   async function deleteTask(id) {
-    const idx = tasks.findIndex((t) => Number(t.id) === Number(id));
+    const idx = findTaskIndex(id);
     if (idx === -1) return;
 
-    const removed = tasks[idx];
-    tasks.splice(idx, 1);
+    const [removed] = tasks.splice(idx, 1);
     knownGrownIds.delete(Number(id));
-    saveToLocalStorage();
-    renderAll();
+    commitLocalState();
 
     try {
       setSyncState('loading', 'Removing task…');
-      await apiRequest('DELETE', { id: Number(id) }, `?id=${encodeURIComponent(id)}`);
-      setSyncState('synced', `Synced (${(dbEngine || 'db').toUpperCase()})`);
+      await apiRequest('DELETE', null, `?id=${encodeURIComponent(id)}`);
+      setSyncState('synced');
       showToast(`Deleted "${removed.title}".`);
-    } catch (err) {
+    } catch {
       setSyncState('offline', 'Deleted locally (offline)');
       showToast(`Removed "${removed.title}" locally.`);
     }
@@ -294,138 +272,34 @@
     const completed = tasks.filter((t) => t.completed);
     if (completed.length === 0) return;
 
-    for (const item of completed) {
-      await deleteTask(item.id);
+    for (const t of completed) {
+      knownGrownIds.delete(Number(t.id));
+    }
+    tasks = tasks.filter((t) => !t.completed);
+    commitLocalState();
+
+    try {
+      setSyncState('loading', 'Pruning completed…');
+      await apiRequest('DELETE', null, '?completed=1');
+      setSyncState('synced');
+      showToast(`Pruned ${completed.length} completed ${completed.length === 1 ? 'thread' : 'threads'}.`);
+    } catch {
+      setSyncState('offline', 'Pruned locally (offline)');
+      showToast(`Pruned ${completed.length} completed locally.`);
     }
   }
-
-  // ---------- SVG Plant Illustrations ----------
-
-  function getPlantSvg(plantType, size = 84) {
-    const svgs = {
-      sunflower: `
-        <svg viewBox="0 0 100 110" width="${size}" height="${size}" aria-hidden="true">
-          <path d="M50 80 L50 44" stroke="#2F6F4E" stroke-width="5" stroke-linecap="round"/>
-          <path d="M50 66 C38 62 34 52 38 48 C46 50 50 58 50 66 Z" fill="#4E9A6F"/>
-          <path d="M50 60 C62 56 66 46 62 42 C54 44 50 52 50 60 Z" fill="#3B825B"/>
-          <g transform="translate(50 32)">
-            <ellipse cx="0" cy="-16" rx="5.5" ry="11" fill="#F5B82E"/>
-            <ellipse cx="0" cy="16" rx="5.5" ry="11" fill="#F5B82E"/>
-            <ellipse cx="-16" cy="0" rx="11" ry="5.5" fill="#F5B82E"/>
-            <ellipse cx="16" cy="0" rx="11" ry="5.5" fill="#F5B82E"/>
-            <ellipse cx="-11" cy="-11" rx="5.5" ry="10" transform="rotate(-45 -11 -11)" fill="#FACC15"/>
-            <ellipse cx="11" cy="-11" rx="5.5" ry="10" transform="rotate(45 11 -11)" fill="#FACC15"/>
-            <ellipse cx="-11" cy="11" rx="5.5" ry="10" transform="rotate(45 -11 11)" fill="#FACC15"/>
-            <ellipse cx="11" cy="11" rx="5.5" ry="10" transform="rotate(-45 11 11)" fill="#FACC15"/>
-            <circle cx="0" cy="0" r="10.5" fill="#6B3E26"/>
-            <circle cx="-3" cy="-2" r="1.5" fill="#A46B47"/>
-            <circle cx="3" cy="2" r="1.5" fill="#A46B47"/>
-            <circle cx="2" cy="-3" r="1.2" fill="#A46B47"/>
-          </g>
-          <path d="M31 78 H69 L63 104 H37 Z" fill="#C86D51"/>
-          <rect x="27" y="74" width="46" height="8" rx="3" fill="#D97E62"/>
-        </svg>`,
-
-      lavender: `
-        <svg viewBox="0 0 100 110" width="${size}" height="${size}" aria-hidden="true">
-          <path d="M50 78 L50 30 M50 78 L36 38 M50 78 L64 38" stroke="#3E7C59" stroke-width="3.5" stroke-linecap="round"/>
-          <g fill="#8B5CF6">
-            <ellipse cx="50" cy="22" rx="4.5" ry="6"/>
-            <ellipse cx="46" cy="30" rx="4" ry="5"/>
-            <ellipse cx="54" cy="30" rx="4" ry="5"/>
-            <ellipse cx="46" cy="39" rx="4" ry="5"/>
-            <ellipse cx="54" cy="39" rx="4" ry="5"/>
-          </g>
-          <g fill="#A78BFA">
-            <ellipse cx="35" cy="32" rx="3.8" ry="5"/>
-            <ellipse cx="33" cy="41" rx="3.5" ry="4.8"/>
-            <ellipse cx="39" cy="43" rx="3.5" ry="4.5"/>
-            <ellipse cx="65" cy="32" rx="3.8" ry="5"/>
-            <ellipse cx="67" cy="41" rx="3.5" ry="4.8"/>
-            <ellipse cx="61" cy="43" rx="3.5" ry="4.5"/>
-          </g>
-          <path d="M31 78 H69 L63 104 H37 Z" fill="#B96B5A"/>
-          <rect x="27" y="74" width="46" height="8" rx="3" fill="#CE7F6E"/>
-        </svg>`,
-
-      tulip: `
-        <svg viewBox="0 0 100 110" width="${size}" height="${size}" aria-hidden="true">
-          <path d="M50 78 L50 42" stroke="#2F6F4E" stroke-width="4.5" stroke-linecap="round"/>
-          <path d="M49 74 C36 68 31 54 35 45 C42 52 46 62 49 74 Z" fill="#4E9A6F"/>
-          <path d="M51 74 C64 68 69 54 65 45 C58 52 54 62 51 74 Z" fill="#3A805A"/>
-          <path d="M35 34 C35 48 42 52 50 52 C58 52 65 48 65 34 C62 24 56 20 50 28 C44 20 38 24 35 34 Z" fill="#E11D48"/>
-          <path d="M43 32 C43 44 46 50 50 50 C54 50 57 44 57 32 C55 21 50 18 50 18 C50 18 45 21 43 32 Z" fill="#FB7185"/>
-          <path d="M31 78 H69 L63 104 H37 Z" fill="#C86D51"/>
-          <rect x="27" y="74" width="46" height="8" rx="3" fill="#D97E62"/>
-        </svg>`,
-
-      fern: `
-        <svg viewBox="0 0 100 110" width="${size}" height="${size}" aria-hidden="true">
-          <path d="M50 78 C48 56 36 40 24 32" stroke="#234E3D" stroke-width="3.2" fill="none" stroke-linecap="round"/>
-          <path d="M50 78 C52 56 64 40 76 32" stroke="#234E3D" stroke-width="3.2" fill="none" stroke-linecap="round"/>
-          <path d="M50 78 C50 54 50 34 50 20" stroke="#2D6A4F" stroke-width="3.2" fill="none" stroke-linecap="round"/>
-          <g fill="#40916C">
-            <ellipse cx="38" cy="54" rx="9" ry="4" transform="rotate(-30 38 54)"/>
-            <ellipse cx="31" cy="43" rx="8" ry="3.5" transform="rotate(-25 31 43)"/>
-            <ellipse cx="62" cy="54" rx="9" ry="4" transform="rotate(30 62 54)"/>
-            <ellipse cx="69" cy="43" rx="8" ry="3.5" transform="rotate(25 69 43)"/>
-          </g>
-          <g fill="#52B788">
-            <ellipse cx="44" cy="40" rx="8" ry="3.5" transform="rotate(-20 44 40)"/>
-            <ellipse cx="56" cy="40" rx="8" ry="3.5" transform="rotate(20 56 40)"/>
-            <ellipse cx="45" cy="29" rx="7" ry="3.2" transform="rotate(-18 45 29)"/>
-            <ellipse cx="55" cy="29" rx="7" ry="3.2" transform="rotate(18 55 29)"/>
-            <circle cx="50" cy="20" r="4"/>
-          </g>
-          <path d="M31 78 H69 L63 104 H37 Z" fill="#B56248"/>
-          <rect x="27" y="74" width="46" height="8" rx="3" fill="#CC775C"/>
-        </svg>`,
-
-      bonsai: `
-        <svg viewBox="0 0 100 110" width="${size}" height="${size}" aria-hidden="true">
-          <path d="M50 80 C49 67 42 62 45 50 C48 41 56 42 54 33" stroke="#6B4423" stroke-width="7" fill="none" stroke-linecap="round"/>
-          <path d="M46 56 C38 54 34 49 32 45" stroke="#6B4423" stroke-width="4.5" fill="none" stroke-linecap="round"/>
-          <circle cx="32" cy="42" r="11" fill="#F472B6"/>
-          <circle cx="54" cy="30" r="14" fill="#F9A8D4"/>
-          <circle cx="67" cy="38" r="11" fill="#F472B6"/>
-          <circle cx="44" cy="34" r="10" fill="#FBCFE8"/>
-          <circle cx="52" cy="27" r="3" fill="#FFF1F2"/>
-          <circle cx="63" cy="36" r="2.5" fill="#FFF1F2"/>
-          <rect x="24" y="78" width="52" height="19" rx="5" fill="#5C4033"/>
-          <rect x="21" y="75" width="58" height="6" rx="3" fill="#735343"/>
-        </svg>`,
-
-      cactus: `
-        <svg viewBox="0 0 100 110" width="${size}" height="${size}" aria-hidden="true">
-          <rect x="41" y="28" width="18" height="50" rx="9" fill="#2F855A"/>
-          <path d="M41 54 H32 C28 54 27 51 27 47 V40" stroke="#2F855A" stroke-width="9" fill="none" stroke-linecap="round"/>
-          <path d="M59 46 H68 C72 46 73 43 73 39 V34" stroke="#38A169" stroke-width="9" fill="none" stroke-linecap="round"/>
-          <circle cx="50" cy="25" r="5" fill="#F59E0B"/>
-          <circle cx="46" cy="26" r="3.5" fill="#FBBF24"/>
-          <circle cx="54" cy="26" r="3.5" fill="#FBBF24"/>
-          <path d="M31 78 H69 L63 104 H37 Z" fill="#D27A58"/>
-          <rect x="27" y="74" width="46" height="8" rx="3" fill="#E38D6B"/>
-        </svg>`
-    };
-
-    return svgs[plantType] || svgs.sunflower;
-  }
-
-  // ---------- Rendering: Stats, Tasks & Virtual Garden ----------
 
   function renderStats() {
     const total = tasks.length;
     const completed = tasks.filter((t) => t.completed).length;
-    const active = total - completed;
     const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
 
     dom.statTotal.textContent = String(total);
-    dom.statActive.textContent = String(active);
+    dom.statActive.textContent = String(total - completed);
     dom.statCompleted.textContent = String(completed);
     dom.statPercent.textContent = `${percent}%`;
     dom.statProgressBar.style.width = `${percent}%`;
     dom.statProgressBar.parentElement.setAttribute('aria-valuenow', String(percent));
-
     dom.clearCompletedBtn.classList.toggle('d-none', completed === 0);
   }
 
@@ -434,11 +308,8 @@
     return tasks.filter((task) => {
       if (activeFilter === 'active' && task.completed) return false;
       if (activeFilter === 'completed' && !task.completed) return false;
-      if (q) {
-        const haystack = `${task.title} ${task.notes} ${task.category} ${task.plant_type}`.toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
-      return true;
+      if (!q) return true;
+      return `${task.title} ${task.notes} ${task.category} ${task.plant_type}`.toLowerCase().includes(q);
     });
   }
 
@@ -452,19 +323,16 @@
     }
 
     dom.taskEmptyState.classList.add('d-none');
-
     const fragment = document.createDocumentFragment();
+
     visibleTasks.forEach((task, index) => {
-      const plantInfo = getPlantInfo(task.plant_type);
-      const priorityClass = `post-tag--${task.priority || 'medium'}`;
+      const plantLabel = Plants.getLabel(task.plant_type);
+      const priority = task.priority || 'medium';
+      const formattedNotes = formatGreentext(task.notes);
+
       const item = document.createElement('article');
       item.className = `task-item${task.completed ? ' task-item--completed' : ''}`;
       item.dataset.taskId = String(task.id);
-
-      const formattedNotes = task.notes
-        ? (task.notes.startsWith('>') ? task.notes : `>${task.notes}`)
-        : '';
-
       item.innerHTML = `
         <div class="task-vote-rail">
           <span class="task-rank">${index + 1}</span>
@@ -486,45 +354,60 @@
             <span class="post-anon">Anonymous</span>
             <span class="post-no">No.${escapeHtml(task.id)}</span>
             <span class="post-tag">/${escapeHtml(task.category.toLowerCase())}/</span>
-            <span class="post-tag ${priorityClass}">[${escapeHtml(task.priority)}]</span>
-            <span class="post-tag">[${escapeHtml(plantInfo.label)}]</span>
+            <span class="post-tag post-tag--${escapeHtml(priority)}">[${escapeHtml(priority)}]</span>
+            <span class="post-tag">[${escapeHtml(plantLabel)}]</span>
           </div>
           ${formattedNotes ? `<div class="post-comment">${escapeHtml(formattedNotes)}</div>` : ''}
           <div class="post-actions-row">
-            <button
-              type="button"
-              class="btn btn-outline-primary btn-sm retro-action-btn"
-              data-action="toggle"
-              data-id="${task.id}"
-            >
+            <button type="button" class="btn btn-outline-primary btn-sm retro-action-btn" data-action="toggle" data-id="${task.id}">
               ${task.completed ? '[unplant]' : '[complete & grow]'}
             </button>
-            <button
-              type="button"
-              class="btn btn-outline-secondary btn-sm retro-action-btn"
-              data-action="edit"
-              data-id="${task.id}"
-              aria-label="Edit ${escapeHtml(task.title)}"
-            >
+            <button type="button" class="btn btn-outline-secondary btn-sm retro-action-btn" data-action="edit" data-id="${task.id}" aria-label="Edit ${escapeHtml(task.title)}">
               [edit]
             </button>
-            <button
-              type="button"
-              class="btn btn-outline-danger btn-sm retro-action-btn"
-              data-action="delete"
-              data-id="${task.id}"
-              aria-label="Delete ${escapeHtml(task.title)}"
-            >
+            <button type="button" class="btn btn-outline-danger btn-sm retro-action-btn" data-action="delete" data-id="${task.id}" aria-label="Delete ${escapeHtml(task.title)}">
               [delete]
             </button>
           </div>
         </div>
       `;
-
       fragment.appendChild(item);
     });
 
     dom.taskList.appendChild(fragment);
+  }
+
+  function createPlantTile(task, alreadyGrown) {
+    const taskId = Number(task.id);
+    const plantLabel = Plants.getLabel(task.plant_type);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.plantTaskId = String(taskId);
+    btn.dataset.plantType = task.plant_type;
+    btn.title = `${task.title} (${plantLabel})`;
+    btn.className = [
+      'group relative flex flex-col items-center justify-end',
+      'w-28 border border-[#B7C5D9] bg-[#EEF2FF] px-2 pt-2 pb-1.5 text-center',
+      'cursor-pointer transition-all duration-700 ease-out transform',
+      'hover:-translate-y-1 hover:bg-white hover:border-[#5F99CF]',
+      alreadyGrown ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-50 translate-y-6'
+    ].join(' ');
+
+    btn.innerHTML = `
+      <span class="self-end font-mono text-[10px] text-[#555]">No.${taskId}</span>
+      <div class="transition-transform duration-500 ease-out group-hover:scale-105" data-plant-svg>
+        ${Plants.svg(task.plant_type, 74)}
+      </div>
+      <span class="mt-1 w-full truncate text-[11px] font-bold text-[#0F0C5D]" data-plant-title>
+        ${escapeHtml(task.title)}
+      </span>
+      <span class="font-mono text-[10px] font-bold text-[#117743]" data-plant-species>
+        [${escapeHtml(plantLabel)}]
+      </span>
+    `;
+
+    btn.addEventListener('click', () => openPlantDetailModal(taskId));
+    return btn;
   }
 
   function renderGarden() {
@@ -533,111 +416,59 @@
       .sort((a, b) => String(a.completed_at || a.updated_at).localeCompare(String(b.completed_at || b.updated_at)));
 
     const count = completedTasks.length;
-
-    // Update Garden Atmosphere & Stage Badge using Tailwind classes
-    let stageLabel = 'Seedling Bed';
-    let subtitle = '>complete a task on the left to sprout your first plant';
-    if (count >= 1 && count < 3) {
-      stageLabel = 'Sprouting Patch';
-      subtitle = '>plants are sprouting >keep clearing threads to grow /gdn/';
-    } else if (count >= 3 && count < 6) {
-      stageLabel = 'Blooming Board';
-      subtitle = '>catalog filling up nicely >based productivity';
-    } else if (count >= 6) {
-      stageLabel = 'Botanical Sanctuary';
-      subtitle = '>full bloom achieved >certified /gdn/ master';
-    }
-
-    dom.gardenStageBadge.textContent = stageLabel;
-    dom.gardenSubtitle.textContent = subtitle;
-    dom.gardenPlantSummary.textContent = `${count} ${count === 1 ? 'plant' : 'plants'} thriving`;
-
+    const stage = GARDEN_STAGES.find((s) => count >= s.min);
     const uniqueSpecies = new Set(completedTasks.map((t) => t.plant_type)).size;
+
+    dom.gardenStageBadge.textContent = stage.badge;
+    dom.gardenSubtitle.textContent = stage.subtitle;
+    dom.gardenPlantSummary.textContent = `${count} ${count === 1 ? 'plant' : 'plants'} thriving`;
     dom.gardenSpeciesSummary.textContent = count > 0
       ? `${uniqueSpecies} ${uniqueSpecies === 1 ? 'variety' : 'varieties'} grown`
-      : '6 varieties available';
+      : `${Plants.count} varieties available`;
 
-    // Subtle sun scale transition via Tailwind classes
-    dom.gardenSun.classList.toggle('scale-110', count >= 3);
+    dom.gardenSun.classList.toggle('scale-110', count >= 3 && count < 6);
     dom.gardenSun.classList.toggle('scale-125', count >= 6);
-
     dom.gardenEmptyState.classList.toggle('hidden', count > 0);
     dom.gardenBed.classList.toggle('hidden', count === 0);
 
-    // Sync DOM nodes in #gardenBed so newly grown plants animate smoothly with Tailwind transitions
-    const currentCompletedIds = new Set(completedTasks.map((t) => Number(t.id)));
-
-    // Remove plants whose tasks were uncompleted or deleted
-    for (const existingNode of Array.from(dom.gardenBed.children)) {
-      const nodeId = Number(existingNode.dataset.plantTaskId);
-      if (!currentCompletedIds.has(nodeId)) {
-        existingNode.remove();
+    const currentIds = new Set(completedTasks.map((t) => Number(t.id)));
+    for (const node of Array.from(dom.gardenBed.children)) {
+      const nodeId = Number(node.dataset.plantTaskId);
+      if (!currentIds.has(nodeId)) {
+        node.remove();
         knownGrownIds.delete(nodeId);
       }
     }
 
-    // Add or update plants for completed tasks
     for (const task of completedTasks) {
       const taskId = Number(task.id);
-      const plantInfo = getPlantInfo(task.plant_type);
-      let plantBtn = dom.gardenBed.querySelector(`[data-plant-task-id="${taskId}"]`);
+      const plantLabel = Plants.getLabel(task.plant_type);
+      const existing = dom.gardenBed.querySelector(`[data-plant-task-id="${taskId}"]`);
 
-      if (!plantBtn) {
-        plantBtn = document.createElement('button');
-        plantBtn.type = 'button';
-        plantBtn.dataset.plantTaskId = String(taskId);
-        // Initial pre-growth state using Tailwind CSS utility classes & transitions (4chan catalog tile)
-        plantBtn.className = [
-          'group relative flex flex-col items-center justify-end',
-          'w-28 border border-[#B7C5D9] bg-[#EEF2FF] px-2 pt-2 pb-1.5 text-center',
-          'cursor-pointer',
-          'transition-all duration-700 ease-out transform',
-          'hover:-translate-y-1 hover:bg-white hover:border-[#5F99CF]',
-          knownGrownIds.has(taskId)
-            ? 'opacity-100 scale-100 translate-y-0'
-            : 'opacity-0 scale-50 translate-y-6'
-        ].join(' ');
+      if (!existing) {
+        const alreadyGrown = knownGrownIds.has(taskId);
+        const tile = createPlantTile(task, alreadyGrown);
+        dom.gardenBed.appendChild(tile);
 
-        plantBtn.innerHTML = `
-          <span class="self-end font-mono text-[10px] text-[#555]">No.${taskId}</span>
-          <div class="transition-transform duration-500 ease-out group-hover:scale-105" data-plant-svg>
-            ${getPlantSvg(task.plant_type, 74)}
-          </div>
-          <span class="mt-1 w-full truncate text-[11px] font-bold text-[#0F0C5D]" data-plant-title>
-            ${escapeHtml(task.title)}
-          </span>
-          <span class="font-mono text-[10px] font-bold text-[#117743]" data-plant-species>
-            [${escapeHtml(plantInfo.label)}]
-          </span>
-        `;
-
-        plantBtn.addEventListener('click', () => openPlantDetailModal(taskId));
-        dom.gardenBed.appendChild(plantBtn);
-
-        if (!knownGrownIds.has(taskId)) {
+        if (!alreadyGrown) {
           knownGrownIds.add(taskId);
-          // Trigger Tailwind CSS growth transition on next animation frame
           requestAnimationFrame(() => {
             requestAnimationFrame(() => {
-              plantBtn.classList.remove('opacity-0', 'scale-50', 'translate-y-6');
-              plantBtn.classList.add('opacity-100', 'scale-100', 'translate-y-0');
+              tile.classList.remove('opacity-0', 'scale-50', 'translate-y-6');
+              tile.classList.add('opacity-100', 'scale-100', 'translate-y-0');
             });
           });
         }
-      } else {
-        // Update existing plant card if task title or plant species was edited
-        const svgSlot = plantBtn.querySelector('[data-plant-svg]');
-        const titleSlot = plantBtn.querySelector('[data-plant-title]');
-        const speciesSlot = plantBtn.querySelector('[data-plant-species]');
-        if (plantBtn.dataset.plantType !== task.plant_type) {
-          svgSlot.innerHTML = getPlantSvg(task.plant_type, 74);
-        }
-        titleSlot.textContent = task.title;
-        speciesSlot.textContent = `[${plantInfo.label}]`;
+        continue;
       }
 
-      plantBtn.dataset.plantType = task.plant_type;
-      plantBtn.title = `${task.title} (${plantInfo.label})`;
+      if (existing.dataset.plantType !== task.plant_type) {
+        existing.querySelector('[data-plant-svg]').innerHTML = Plants.svg(task.plant_type, 74);
+        existing.dataset.plantType = task.plant_type;
+      }
+      existing.querySelector('[data-plant-title]').textContent = task.title;
+      existing.querySelector('[data-plant-species]').textContent = `[${plantLabel}]`;
+      existing.title = `${task.title} (${plantLabel})`;
     }
   }
 
@@ -647,10 +478,8 @@
     renderGarden();
   }
 
-  // ---------- Modal Helpers ----------
-
   function openEditModal(id) {
-    const task = tasks.find((t) => Number(t.id) === Number(id));
+    const task = findTask(id);
     if (!task) return;
 
     dom.editTaskId.value = String(task.id);
@@ -665,7 +494,7 @@
   }
 
   function openDeleteModal(id) {
-    const task = tasks.find((t) => Number(t.id) === Number(id));
+    const task = findTask(id);
     if (!task) return;
 
     pendingDeleteId = Number(id);
@@ -675,16 +504,13 @@
   }
 
   function openPlantDetailModal(id) {
-    const task = tasks.find((t) => Number(t.id) === Number(id));
+    const task = findTask(id);
     if (!task) return;
 
-    const plantInfo = getPlantInfo(task.plant_type);
-    dom.plantDetailIllustration.innerHTML = getPlantSvg(task.plant_type, 92);
-    dom.plantDetailSpecies.textContent = plantInfo.label;
+    dom.plantDetailIllustration.innerHTML = Plants.svg(task.plant_type, 92);
+    dom.plantDetailSpecies.textContent = Plants.getLabel(task.plant_type);
     dom.plantDetailTitle.textContent = task.title;
-    dom.plantDetailNotes.textContent = task.notes
-      ? (task.notes.startsWith('>') ? task.notes : `>${task.notes}`)
-      : '>no comment posted for this thread';
+    dom.plantDetailNotes.textContent = formatGreentext(task.notes) || '>no comment posted for this thread';
 
     const completedDate = task.completed_at
       ? new Date(task.completed_at.replace(' ', 'T') + (task.completed_at.includes('T') ? '' : 'Z')).toLocaleString()
@@ -693,16 +519,13 @@
     plantDetailModal.show();
   }
 
-  // ---------- Event Listeners ----------
-
   dom.taskPlant.addEventListener('change', () => {
-    dom.selectedPlantLabel.textContent = getPlantInfo(dom.taskPlant.value).label;
+    dom.selectedPlantLabel.textContent = Plants.getLabel(dom.taskPlant.value);
   });
 
   dom.addForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     const title = dom.taskTitle.value.trim();
-
     if (!title) {
       dom.addForm.classList.add('was-validated');
       dom.taskTitle.focus();
@@ -728,24 +551,25 @@
     const actionBtn = event.target.closest('[data-action]');
     if (!actionBtn) return;
 
-    const action = actionBtn.dataset.action;
     const id = Number(actionBtn.dataset.id);
-    const task = tasks.find((t) => Number(t.id) === id);
+    const task = findTask(id);
     if (!task) return;
 
-    if (action === 'toggle') {
-      const nextCompleted = !task.completed;
-      await updateTask(id, { completed: nextCompleted });
-      if (nextCompleted) {
-        const plantInfo = getPlantInfo(task.plant_type);
-        showToast(`New ${plantInfo.label} sprouted in your garden!`);
-      } else {
-        showToast(`Moved "${task.title}" back to active tasks.`);
+    switch (actionBtn.dataset.action) {
+      case 'toggle': {
+        const nextCompleted = !task.completed;
+        await updateTask(id, { completed: nextCompleted });
+        showToast(nextCompleted
+          ? `New ${Plants.getLabel(task.plant_type)} sprouted in your garden!`
+          : `Moved "${task.title}" back to active tasks.`);
+        break;
       }
-    } else if (action === 'edit') {
-      openEditModal(id);
-    } else if (action === 'delete') {
-      openDeleteModal(id);
+      case 'edit':
+        openEditModal(id);
+        break;
+      case 'delete':
+        openDeleteModal(id);
+        break;
     }
   });
 
@@ -793,29 +617,11 @@
     renderTaskList();
   });
 
-  dom.clearCompletedBtn.addEventListener('click', () => {
-    clearCompletedTasks();
-  });
+  dom.clearCompletedBtn.addEventListener('click', clearCompletedTasks);
+  dom.syncNowBtn.addEventListener('click', () => syncWithServer({ pushLocalIfEmpty: true }));
 
-  dom.syncNowBtn.addEventListener('click', () => {
-    syncWithServer({ pushLocalIfEmpty: true });
-  });
-
-  // ---------- Initial Boot ----------
-
-  function init() {
-    // 1. Hydrate immediately from localStorage for instant render
-    tasks = loadFromLocalStorage();
-    for (const t of tasks) {
-      if (t.completed) {
-        knownGrownIds.add(Number(t.id));
-      }
-    }
-    renderAll();
-
-    // 2. Sync with PHP + Database backend via AJAX
-    syncWithServer({ pushLocalIfEmpty: true });
-  }
-
-  init();
+  tasks = loadFromLocalStorage();
+  tasks.filter((t) => t.completed).forEach((t) => knownGrownIds.add(Number(t.id)));
+  renderAll();
+  syncWithServer({ pushLocalIfEmpty: true });
 })();

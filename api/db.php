@@ -1,15 +1,6 @@
 <?php
 declare(strict_types=1);
 
-/**
- * Database connection helper for Task Garden.
- *
- * Uses MySQL (XAMPP default: 127.0.0.1:3306, user "root", empty password)
- * when available, and automatically falls back to a local SQLite database
- * (data/task_garden.sqlite) so the app works out-of-the-box without manual
- * database setup.
- */
-
 function get_db_connection(): array
 {
     static $cached = null;
@@ -20,14 +11,13 @@ function get_db_connection(): array
     $driverPreference = getenv('TASK_GARDEN_DB') ?: 'auto';
     $mysqlHost = getenv('MYSQL_HOST') ?: '127.0.0.1';
     $mysqlPort = getenv('MYSQL_PORT') ?: '3306';
-    $mysqlDb   = getenv('MYSQL_DATABASE') ?: 'task_garden';
+    $mysqlDb   = preg_replace('/[^a-zA-Z0-9_]/', '', getenv('MYSQL_DATABASE') ?: 'task_garden') ?: 'task_garden';
     $mysqlUser = getenv('MYSQL_USER') ?: 'root';
     $mysqlPass = getenv('MYSQL_PASSWORD') ?: '';
 
     if ($driverPreference === 'auto' || $driverPreference === 'mysql') {
         try {
-            $dsnServer = "mysql:host={$mysqlHost};port={$mysqlPort};charset=utf8mb4";
-            $pdo = new PDO($dsnServer, $mysqlUser, $mysqlPass, [
+            $pdo = new PDO("mysql:host={$mysqlHost};port={$mysqlPort};charset=utf8mb4", $mysqlUser, $mysqlPass, [
                 PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_TIMEOUT            => 2,
@@ -48,16 +38,14 @@ function get_db_connection(): array
                     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                     PRIMARY KEY (`id`)
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE utf8mb4_unicode_ci
             ");
 
-            $cached = ['pdo' => $pdo, 'engine' => 'mysql'];
-            return $cached;
+            return $cached = ['pdo' => $pdo, 'engine' => 'mysql'];
         } catch (Throwable $e) {
             if ($driverPreference === 'mysql') {
                 throw $e;
             }
-            // Fall through to SQLite fallback when MySQL is not running.
         }
     }
 
@@ -66,8 +54,7 @@ function get_db_connection(): array
         mkdir($dataDir, 0775, true);
     }
 
-    $sqlitePath = $dataDir . DIRECTORY_SEPARATOR . 'task_garden.sqlite';
-    $pdo = new PDO('sqlite:' . $sqlitePath, null, null, [
+    $pdo = new PDO('sqlite:' . $dataDir . DIRECTORY_SEPARATOR . 'task_garden.sqlite', null, null, [
         PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     ]);
@@ -87,6 +74,5 @@ function get_db_connection(): array
         )
     ");
 
-    $cached = ['pdo' => $pdo, 'engine' => 'sqlite'];
-    return $cached;
+    return $cached = ['pdo' => $pdo, 'engine' => 'sqlite'];
 }
