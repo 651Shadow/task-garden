@@ -3,7 +3,9 @@
 
   const API_URL = 'api/tasks.php';
   const STORAGE_KEY = 'task_garden_tasks_v1';
+  const CACHE_META_KEY = 'task_garden_cache_meta_v1';
   const THEME_KEY = 'task_garden_theme_v1';
+  const AUTO_SYNC_MS = 4000;
   const Plants = window.TaskGardenPlants;
 
   const GARDEN_STAGES = [
@@ -20,6 +22,9 @@
   let searchQuery = '';
   let pendingDeleteId = null;
   let dbEngine = null;
+  let cachedEtag = null;
+  let isSyncing = false;
+  let inFlightMutations = 0;
   const knownGrownIds = new Set();
 
   const byId = (id) => document.getElementById(id);
@@ -114,9 +119,9 @@
     if (detail) {
       dom.syncStatusText.textContent = detail;
     } else if (mode === 'synced') {
-      dom.syncStatusText.textContent = `Synced (${(dbEngine || 'db').toUpperCase()})`;
+      dom.syncStatusText.textContent = `Synced (${(dbEngine || 'db').toUpperCase()}) · 4s`;
     } else if (mode === 'offline') {
-      dom.syncStatusText.textContent = 'Offline (localStorage)';
+      dom.syncStatusText.textContent = 'Offline (cached)';
     } else {
       dom.syncStatusText.textContent = 'Syncing…';
     }
@@ -125,6 +130,11 @@
   function saveToLocalStorage() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      localStorage.setItem(CACHE_META_KEY, JSON.stringify({
+        etag: cachedEtag,
+        engine: dbEngine,
+        cachedAt: Date.now()
+      }));
     } catch (err) {
       console.warn('localStorage write failed:', err);
     }
@@ -132,6 +142,11 @@
 
   function loadFromLocalStorage() {
     try {
+      const meta = JSON.parse(localStorage.getItem(CACHE_META_KEY) || '{}');
+      if (meta && typeof meta === 'object') {
+        cachedEtag = typeof meta.etag === 'string' ? meta.etag : null;
+        dbEngine = typeof meta.engine === 'string' ? meta.engine : null;
+      }
       const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
       return Array.isArray(parsed) ? parsed : [];
     } catch {
@@ -139,15 +154,25 @@
     }
   }
 
-  async function apiRequest(method, body = null, query = '') {
-    const options = { method, headers: { 'Content-Type': 'application/json' } };
+  async function apiRequest(method, body = null, query = '', extraHeaders = {}) {
+    const options = {
+      method,
+      headers: { 'Content-Type': 'application/json', ...extraHeaders }
+    };
     if (body !== null) {
       options.body = JSON.stringify(body);
     }
     const response = await fetch(`${API_URL}${query}`, options);
+    if (response.status === 304) {
+      return { ok: true, notModified: true };
+    }
     const data = await response.json();
     if (!response.ok || !data.ok) {
       throw new Error(data.error || `Request failed (${response.status})`);
+    }
+    const etag = response.headers.get('ETag');
+    if (etag) {
+      cachedEtag = etag;
     }
     if (data.engine) {
       dbEngine = data.engine;
@@ -160,11 +185,23 @@
     renderAll();
   }
 
-  async function syncWithServer({ pushLocalIfEmpty = true } = {}) {
-    setSyncState('loading', 'Syncing with database…');
-    try {
-      const { tasks: serverTasks = [] } = await apiRequest('GET');
+  async function syncWithServer({ pushLocalIfEmpty = false, silent = false, force = false } = {}) {
+    if (isSyncing || inFlightMutations > 0) return;
+    isSyncing = true;
+    if (!silent) {
+      setSyncState('loading', 'Syncing with database…');
+    }
 
+    try {
+      const headers = !force && cachedEtag ? { 'If-None-Match': cachedEtag } : {};
+      const data = await apiRequest('GET', null, '', headers);
+
+      if (data.notModified) {
+        setSyncState('synced');
+        return;
+      }
+
+      const serverTasks = data.tasks || [];
       if (pushLocalIfEmpty && serverTasks.length === 0 && tasks.length > 0) {
         const created = await Promise.all(
           tasks.map((t) => apiRequest('POST', {
@@ -178,6 +215,7 @@
           }))
         );
         tasks = created.map((res) => res.task);
+        cachedEtag = null;
       } else {
         tasks = serverTasks;
       }
@@ -185,17 +223,25 @@
       setSyncState('synced');
       commitLocalState();
     } catch (err) {
-      console.warn('Database sync unavailable, using localStorage:', err);
+      if (!silent) {
+        console.warn('Database sync unavailable, using localStorage cache:', err);
+      }
       setSyncState('offline');
-      renderAll();
+      if (!silent) {
+        renderAll();
+      }
+    } finally {
+      isSyncing = false;
     }
   }
 
   async function createTask(payload) {
+    inFlightMutations += 1;
     try {
       setSyncState('loading', 'Saving task…');
       const { task } = await apiRequest('POST', payload);
       tasks.unshift(task);
+      cachedEtag = null;
       setSyncState('synced');
       commitLocalState();
       showToast(`Planted "${task.title}" in your task list.`);
@@ -214,9 +260,12 @@
         updated_at: now
       };
       tasks.unshift(localTask);
+      cachedEtag = null;
       setSyncState('offline', 'Saved locally (offline)');
       commitLocalState();
       showToast(`Saved "${localTask.title}" locally.`);
+    } finally {
+      inFlightMutations -= 1;
     }
   }
 
@@ -235,8 +284,10 @@
       completed_at: nextCompletedAt,
       updated_at: new Date().toISOString()
     };
+    cachedEtag = null;
     commitLocalState();
 
+    inFlightMutations += 1;
     try {
       setSyncState('loading', 'Syncing update…');
       const { task } = await apiRequest('PUT', { id: Number(id), ...updates });
@@ -248,6 +299,8 @@
       commitLocalState();
     } catch {
       setSyncState('offline', 'Updated locally (offline)');
+    } finally {
+      inFlightMutations -= 1;
     }
   }
 
@@ -257,8 +310,10 @@
 
     const [removed] = tasks.splice(idx, 1);
     knownGrownIds.delete(Number(id));
+    cachedEtag = null;
     commitLocalState();
 
+    inFlightMutations += 1;
     try {
       setSyncState('loading', 'Removing task…');
       await apiRequest('DELETE', null, `?id=${encodeURIComponent(id)}`);
@@ -267,6 +322,8 @@
     } catch {
       setSyncState('offline', 'Deleted locally (offline)');
       showToast(`Removed "${removed.title}" locally.`);
+    } finally {
+      inFlightMutations -= 1;
     }
   }
 
@@ -278,8 +335,10 @@
       knownGrownIds.delete(Number(t.id));
     }
     tasks = tasks.filter((t) => !t.completed);
+    cachedEtag = null;
     commitLocalState();
 
+    inFlightMutations += 1;
     try {
       setSyncState('loading', 'Pruning completed…');
       await apiRequest('DELETE', null, '?completed=1');
@@ -288,6 +347,8 @@
     } catch {
       setSyncState('offline', 'Pruned locally (offline)');
       showToast(`Pruned ${completed.length} completed locally.`);
+    } finally {
+      inFlightMutations -= 1;
     }
   }
 
@@ -635,11 +696,23 @@
   }
 
   dom.clearCompletedBtn.addEventListener('click', clearCompletedTasks);
-  dom.syncNowBtn.addEventListener('click', () => syncWithServer({ pushLocalIfEmpty: true }));
+  dom.syncNowBtn.addEventListener('click', () => syncWithServer({ pushLocalIfEmpty: true, force: true }));
   dom.themeToggleBtn.addEventListener('click', () => {
     const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     applyTheme(next);
   });
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      syncWithServer({ silent: true });
+    }
+  });
+
+  setInterval(() => {
+    if (!document.hidden) {
+      syncWithServer({ silent: true });
+    }
+  }, AUTO_SYNC_MS);
 
   applyTheme(localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light');
   tasks = loadFromLocalStorage();

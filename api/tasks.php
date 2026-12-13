@@ -4,7 +4,8 @@ declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
+header('Access-Control-Allow-Headers: Content-Type, If-None-Match');
+header('Access-Control-Expose-Headers: ETag');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
@@ -104,7 +105,21 @@ try {
 
     if ($method === 'GET') {
         $rows = $pdo->query('SELECT * FROM tasks ORDER BY completed ASC, id DESC')->fetchAll();
-        respond(['ok' => true, 'engine' => $engine, 'tasks' => array_map('normalize_task', $rows)]);
+        $payload = ['ok' => true, 'engine' => $engine, 'tasks' => array_map('normalize_task', $rows)];
+        $json = json_encode($payload, JSON_UNESCAPED_UNICODE);
+        $etag = '"' . sha1((string) $json) . '"';
+
+        header('Cache-Control: private, no-cache');
+        header('ETag: ' . $etag);
+
+        $clientTag = trim((string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? ''));
+        if ($clientTag === $etag) {
+            http_response_code(304);
+            exit;
+        }
+
+        echo $json;
+        exit;
     }
 
     if ($method === 'POST') {
