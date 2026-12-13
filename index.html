@@ -12,10 +12,16 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
+      darkMode: ['selector', '[data-theme="dark"]'],
       corePlugins: {
         preflight: false
       }
     };
+  </script>
+  <script>
+    if (localStorage.getItem('task_garden_theme_v1') === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
   </script>
 
   <!-- Old Reddit + 4chan (Yotsuba B) Flexbox Stylesheet -->
@@ -39,6 +45,9 @@
       </span>
       <button id="syncNowBtn" type="button" class="btn btn-light btn-sm retro-btn-xs" title="Sync tasks with database">
         [sync]
+      </button>
+      <button id="themeToggleBtn" type="button" class="btn btn-light btn-sm retro-btn-xs" title="Toggle dark mode" aria-pressed="false">
+        [dark]
       </button>
     </div>
   </nav>
@@ -197,7 +206,7 @@
 
         <!-- Empty State -->
         <div id="taskEmptyState" class="empty-state d-none">
-          <p class="mb-1 fw-bold" style="color:#0F0C5D;">404 — No threads found on /gdn/</p>
+          <p class="mb-1 fw-bold modal-subject">404 — No threads found on /gdn/</p>
           <p class="mb-0 greentext">&gt;be me &gt;no tasks posted yet &gt;use the form above to sow a seed</p>
         </div>
       </section>
@@ -206,27 +215,27 @@
       <section class="garden-panel" aria-labelledby="gardenPanelHeading">
         <div
           id="gardenCanvas"
-          class="relative overflow-hidden border border-[#B7C5D9] bg-[#D6DAF0] p-3 transition-all duration-700 ease-out flex flex-col justify-between min-h-[520px]"
+          class="relative overflow-hidden border border-[#B7C5D9] dark:border-[#373B41] bg-[#D6DAF0] dark:bg-[#282A2E] p-3 transition-all duration-700 ease-out flex flex-col justify-between min-h-[520px]"
         >
           <!-- Catalog Header Bar (4chan / old.reddit sidebar box style) -->
-          <div class="border-b border-[#B7C5D9] pb-2 mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="border-b border-[#B7C5D9] dark:border-[#373B41] pb-2 mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <div class="flex items-center gap-2">
-                <h2 id="gardenPanelHeading" class="text-[15px] font-bold text-[#AF0A0F] mb-0 leading-tight">
+                <h2 id="gardenPanelHeading" class="text-[15px] font-bold text-[#AF0A0F] dark:text-[#CC6666] mb-0 leading-tight">
                   /gdn/ — Virtual Garden Catalog
                 </h2>
-                <span id="gardenStageBadge" class="inline-block border border-[#5F99CF] bg-[#CEE3F8] px-1.5 py-0.5 text-[11px] font-bold text-[#0F0C5D]">
+                <span id="gardenStageBadge" class="inline-block border border-[#5F99CF] dark:border-[#4C566A] bg-[#CEE3F8] dark:bg-[#1D1F21] px-1.5 py-0.5 text-[11px] font-bold text-[#0F0C5D] dark:text-[#81A2BE]">
                   Seedling Bed
                 </span>
               </div>
-              <p class="text-[12px] text-[#789922] font-mono mb-0 mt-0.5" id="gardenSubtitle">
+              <p class="text-[12px] text-[#789922] dark:text-[#B5BD68] font-mono mb-0 mt-0.5" id="gardenSubtitle">
                 &gt;complete a task on the left to sprout your first plant
               </p>
             </div>
             <!-- Retro Sun Indicator (Tailwind transition) -->
             <div
               id="gardenSun"
-              class="h-7 w-7 border border-[#CC8400] bg-[#FFCC33] flex items-center justify-center text-[12px] font-bold text-[#800000] transition-transform duration-700"
+              class="h-7 w-7 border border-[#CC8400] bg-[#FFCC33] dark:border-[#B58900] dark:bg-[#3A3218] flex items-center justify-center text-[12px] font-bold text-[#800000] dark:text-[#F0C674] transition-transform duration-700"
               title="Garden Sunlight Level"
             >
               ☀
@@ -238,10 +247,10 @@
             <!-- Empty Garden Hint -->
             <div
               id="gardenEmptyState"
-              class="my-auto flex flex-col items-center justify-center border border-dashed border-[#8E9DC5] bg-[#EEF2FF] px-4 py-8 text-center transition-all duration-500"
+              class="my-auto flex flex-col items-center justify-center border border-dashed border-[#8E9DC5] dark:border-[#4C566A] bg-[#EEF2FF] dark:bg-[#1D1F21] px-4 py-8 text-center transition-all duration-500"
             >
-              <p class="text-[13px] font-bold text-[#0F0C5D] mb-1">[ Garden Catalog Empty ]</p>
-              <p class="text-[12px] text-[#789922] font-mono max-w-xs mb-0">
+              <p class="text-[13px] font-bold text-[#0F0C5D] dark:text-[#B294BB] mb-1">[ Garden Catalog Empty ]</p>
+              <p class="text-[12px] text-[#789922] dark:text-[#B5BD68] font-mono max-w-xs mb-0">
                 &gt;fresh soil ready<br />
                 &gt;check off a task to grow a potted plant<br />
                 &gt;click any blooming tile to inspect its thread
@@ -256,21 +265,14 @@
             ></div>
 
             <!-- Classic Imageboard Soil/Footer Strip -->
-            <div class="mt-3 border border-[#8E9DC5] bg-[#EEF2FF] px-2.5 py-1.5 font-mono text-[11px] text-[#0F0C5D] flex items-center justify-between">
+            <div class="mt-3 border border-[#8E9DC5] dark:border-[#373B41] bg-[#EEF2FF] dark:bg-[#1D1F21] px-2.5 py-1.5 font-mono text-[11px] text-[#0F0C5D] dark:text-[#C5C8C6] flex items-center justify-between">
               <span id="gardenPlantSummary">0 plants thriving</span>
-              <span id="gardenSpeciesSummary" class="text-[#117743] font-bold">6 varieties available</span>
+              <span id="gardenSpeciesSummary" class="text-[#117743] dark:text-[#8ABEB7] font-bold">6 varieties available</span>
             </div>
           </div>
         </div>
       </section>
     </main>
-
-    <!-- Classic Footer -->
-    <footer class="retro-footer">
-      <span>All tasks stored in localStorage &amp; synced via AJAX to PHP/DB backend.</span>
-      <span>•</span>
-      <span>Style: old.reddit × 4chan Yotsuba B</span>
-    </footer>
   </div>
 
   <!-- Bootstrap Modal: Edit Task -->
@@ -348,7 +350,7 @@
         </div>
         <div class="modal-body">
           <p class="small mb-1">Delete thread:</p>
-          <p id="deleteTaskTitlePreview" class="fw-bold mb-2" style="color:#0F0C5D;"></p>
+          <p id="deleteTaskTitlePreview" class="fw-bold mb-2 modal-subject"></p>
           <p id="deletePlantWarning" class="small text-danger bg-white border border-danger-subtle p-2 mb-0 d-none">
             &gt;Warning: This will also prune its grown plant from /gdn/.
           </p>
@@ -366,13 +368,13 @@
     <div class="modal-dialog modal-dialog-centered modal-sm">
       <div class="modal-content retro-modal">
         <div class="modal-header retro-modal-header">
-          <span class="small fw-bold" style="color:#0F0C5D;">[ Plant Thread Details ]</span>
+          <span class="small fw-bold modal-subject">[ Plant Thread Details ]</span>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body text-center">
-          <div id="plantDetailIllustration" class="mx-auto mb-2 flex h-24 w-24 items-center justify-center border border-[#B7C5D9] bg-[#EEF2FF]"></div>
+          <div id="plantDetailIllustration" class="mx-auto mb-2 flex h-24 w-24 items-center justify-center border border-[#B7C5D9] dark:border-[#373B41] bg-[#EEF2FF] dark:bg-[#1D1F21]"></div>
           <span id="plantDetailSpecies" class="badge rounded-0 mb-2" style="background:#117743;">Sunflower</span>
-          <h3 id="plantDetailModalLabel" class="fs-6 fw-bold mb-1" style="color:#0F0C5D;">Task Title</h3>
+          <h3 id="plantDetailModalLabel" class="fs-6 fw-bold mb-1 modal-subject">Task Title</h3>
           <p id="plantDetailNotes" class="small greentext mb-2"></p>
           <p id="plantDetailMeta" class="small text-muted font-monospace mb-0"></p>
         </div>

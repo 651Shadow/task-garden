@@ -684,16 +684,225 @@ a:hover {
   border: 1px solid #999966 !important;
 }
 
-/* Footer */
-.retro-footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  font-size: 11px;
-  color: #666;
-  padding-top: 8px;
-  border-top: 1px solid var(--yotsuba-border);
+/* Footer removed — add 4chan Tomorrow × old.reddit RES Night Mode overrides */
+[data-theme="dark"] {
+  --yotsuba-bg: #1d1f21;
+  --yotsuba-bg-top: #181a1c;
+  --yotsuba-reply: #282a2e;
+  --yotsuba-border: #373b41;
+  --yotsuba-subject: #b294bb;
+  --yotsuba-name: #5fd787;
+  --yotsuba-greentext: #b5bd68;
+  --yotsuba-red: #cc6666;
+  --reddit-bar: #141517;
+  --reddit-header: #22252a;
+  --reddit-border: #4c566a;
+  --reddit-visited: #81a2be;
+  --ink: #c5c8c6;
+  --ink-muted: #969896;
+}
+
+.modal-subject {
+  color: var(--yotsuba-subject);
+}
+
+[data-theme="dark"] a,
+[data-theme="dark"] .strip-links a {
+  color: #81a2be;
+}
+
+[data-theme="dark"] .board-strip {
+  border-bottom-color: #373b41;
+}
+
+[data-theme="dark"] .strip-label,
+[data-theme="dark"] .stat-label {
+  color: #c5c8c6;
+}
+
+[data-theme="dark"] .brand-tag {
+  background: #1d1f21;
+  color: #81a2be;
+  border-color: #4c566a;
+}
+
+[data-theme="dark"] .reddit-tab {
+  background: #282a2e;
+  color: #81a2be;
+  border-color: #4c566a;
+}
+
+[data-theme="dark"] .reddit-tab:hover {
+  background: #32363c;
+  color: var(--reddit-orangered);
+}
+
+[data-theme="dark"] .reddit-tab.active {
+  background: #1d1f21;
+  color: var(--reddit-orangered);
+}
+
+[data-theme="dark"] .retro-btn-xs {
+  background: #282a2e;
+  border-color: #4c566a;
+  color: #c5c8c6;
+}
+
+[data-theme="dark"] .retro-btn-xs:hover {
+  background: #373b41;
+  color: var(--reddit-orangered);
+}
+
+[data-theme="dark"] .sync-pill {
+  background: #1d1f21;
+  border-color: #4c566a;
+}
+
+[data-theme="dark"] .sync-pill--synced {
+  background: #1d2b22;
+  color: #5fd787;
+  border-color: #3d6b4c;
+}
+
+[data-theme="dark"] .sync-pill--offline {
+  background: #2e2618;
+  color: #f0c674;
+  border-color: #8a6d3b;
+}
+
+[data-theme="dark"] .stat-box {
+  background: #1d1f21;
+  border-color: #373b41;
+}
+
+[data-theme="dark"] .stat-box--green {
+  background: #1d2a22;
+  border-color: #3d6b4c;
+}
+
+[data-theme="dark"] .retro-progress {
+  background: #141517;
+  border-color: #373b41;
+}
+
+[data-theme="dark"] .section-bar {
+  background: #22252a;
+  border-color: #373b41;
+  border-left-color: #81a2be;
+}
+
+[data-theme="dark"] .post-form-banner {
+  background: #373b41;
+  color: #c5c8c6;
+  border-bottom-color: #4c566a;
+}
+
+[data-theme="dark"] .post-form-label {
+  background: #22252a;
+  border-color: #373b41;
+  color: #81a2be;
+}
+
+[data-theme="dark"] .retro-input {
+  background-color: #1d1f21 !important;
+  color: #c5c8c6 !important;
+  border-color: #4c566a !important;
+}
+
+[data-theme="dark"] .retro-input::placeholder {
+  color: #707880 !important;
+}
+
+[data-theme="dark"] .retro-submit-btn {
+  background: #2f3b4c !important;
+  border-color: #5f99cf !important;
+  color: #c5c8c6 !important;
+}
+
+[data-theme="dark"] .retro-submit-btn:hover {
+  background: #5f99cf !important;
+  color: #111111 !important;
+}
+
+[data-theme="dark"] .task-item--completed {
+  background: #223026;
+  border-color: #3d5a45;
+}
+
+[data-theme="dark"] .task-check-btn {
+  background: #1d1f21;
+  border-color: #4c566a;
+  color: #969896;
+}
+
+[data-theme="dark"] .task-check-btn:hover {
+  background: #282a2e;
+  border-color: var(--reddit-orangered);
+  color: var(--reddit-orangered);
+}
+
+[data-theme="dark"] .task-item--completed .task-check-btn {
+  background: var(--reddit-orangered);
+  border-color: #c93700;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .post-no {
+  color: #969896;
+}
+
+[data-theme="dark"] .post-tag {
+  background: #1d1f21;
+  border-color: #4c566a;
+  color: #81a2be;
+}
+
+[data-theme="dark"] .post-tag--high {
+  background: #331c1e;
+  border-color: #8c3b3f;
+  color: #ff8080;
+}
+
+[data-theme="dark"] .post-tag--medium {
+  background: #332a1a;
+  border-color: #8a6d3b;
+  color: #f0c674;
+}
+
+[data-theme="dark"] .post-tag--low {
+  background: #1a2933;
+  border-color: #3b6b8a;
+  color: #81a2be;
+}
+
+[data-theme="dark"] .retro-modal {
+  background: #1d1f21 !important;
+  color: #c5c8c6 !important;
+  border-color: #4c566a !important;
+}
+
+[data-theme="dark"] .retro-modal-header {
+  background: #22252a;
+  border-bottom-color: #373b41;
+}
+
+[data-theme="dark"] .retro-modal-footer {
+  background: #282a2e;
+  border-top-color: #373b41;
+}
+
+[data-theme="dark"] .btn-close {
+  filter: invert(1) grayscale(100%) brightness(180%);
+}
+
+[data-theme="dark"] .retro-toast {
+  background: #282a2e !important;
+  color: #f0c674 !important;
+  border-color: #4c566a !important;
+}
+
+[data-theme="dark"] .text-muted {
+  color: #969896 !important;
 }
 
 /* Responsive Flexbox Stacking */

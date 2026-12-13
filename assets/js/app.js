@@ -3,6 +3,7 @@
 
   const API_URL = 'api/tasks.php';
   const STORAGE_KEY = 'task_garden_tasks_v1';
+  const THEME_KEY = 'task_garden_theme_v1';
   const Plants = window.TaskGardenPlants;
 
   const GARDEN_STAGES = [
@@ -54,6 +55,7 @@
     syncStatusBadge: byId('syncStatusBadge'),
     syncStatusText: byId('syncStatusText'),
     syncNowBtn: byId('syncNowBtn'),
+    themeToggleBtn: byId('themeToggleBtn'),
 
     editForm: byId('editTaskForm'),
     editTaskId: byId('editTaskId'),
@@ -387,21 +389,21 @@
     btn.title = `${task.title} (${plantLabel})`;
     btn.className = [
       'group relative flex flex-col items-center justify-end',
-      'w-28 border border-[#B7C5D9] bg-[#EEF2FF] px-2 pt-2 pb-1.5 text-center',
+      'w-28 border border-[#B7C5D9] dark:border-[#373B41] bg-[#EEF2FF] dark:bg-[#1D1F21] px-2 pt-2 pb-1.5 text-center',
       'cursor-pointer transition-all duration-700 ease-out transform',
-      'hover:-translate-y-1 hover:bg-white hover:border-[#5F99CF]',
+      'hover:-translate-y-1 hover:bg-white dark:hover:bg-[#32363C] hover:border-[#5F99CF] dark:hover:border-[#81A2BE]',
       alreadyGrown ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-50 translate-y-6'
     ].join(' ');
 
     btn.innerHTML = `
-      <span class="self-end font-mono text-[10px] text-[#555]">No.${taskId}</span>
+      <span class="self-end font-mono text-[10px] text-[#555] dark:text-[#969896]">No.${taskId}</span>
       <div class="transition-transform duration-500 ease-out group-hover:scale-105" data-plant-svg>
         ${Plants.svg(task.plant_type, 74)}
       </div>
-      <span class="mt-1 w-full truncate text-[11px] font-bold text-[#0F0C5D]" data-plant-title>
+      <span class="mt-1 w-full truncate text-[11px] font-bold text-[#0F0C5D] dark:text-[#B294BB]" data-plant-title>
         ${escapeHtml(task.title)}
       </span>
-      <span class="font-mono text-[10px] font-bold text-[#117743]" data-plant-species>
+      <span class="font-mono text-[10px] font-bold text-[#117743] dark:text-[#5FD787]" data-plant-species>
         [${escapeHtml(plantLabel)}]
       </span>
     `;
@@ -617,9 +619,29 @@
     renderTaskList();
   });
 
+  function applyTheme(theme) {
+    const isDark = theme === 'dark';
+    document.documentElement.toggleAttribute('data-theme', isDark);
+    if (isDark) {
+      document.documentElement.setAttribute('data-theme', 'dark');
+    }
+    dom.themeToggleBtn.textContent = isDark ? '[light]' : '[dark]';
+    dom.themeToggleBtn.setAttribute('aria-pressed', String(isDark));
+    try {
+      localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+    } catch {
+      // Ignore storage errors in private mode.
+    }
+  }
+
   dom.clearCompletedBtn.addEventListener('click', clearCompletedTasks);
   dom.syncNowBtn.addEventListener('click', () => syncWithServer({ pushLocalIfEmpty: true }));
+  dom.themeToggleBtn.addEventListener('click', () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+  });
 
+  applyTheme(localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light');
   tasks = loadFromLocalStorage();
   tasks.filter((t) => t.completed).forEach((t) => knownGrownIds.add(Number(t.id)));
   renderAll();
