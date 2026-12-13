@@ -3,299 +3,154 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Task Garden — Grow Your Day</title>
+  <title>/gdn/ - Task Garden (old.reddit × 4chan)</title>
 
-  <!-- Fonts: Editorial Serif + Clean Sans -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-
-  <!-- Bootstrap 5.3.3 CSS (Task Form, Buttons, Modals, Alerts) -->
+  <!-- Bootstrap 5.3.3 CSS (Task Form, Buttons, Modals, Toasts) -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
 
-  <!-- Tailwind CSS v3 Play CDN (Garden Styling & Growth Transitions) with preflight disabled to avoid Bootstrap conflicts -->
+  <!-- Tailwind CSS v3 Play CDN (Garden Styling & Growth Transitions) with preflight disabled -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
       corePlugins: {
         preflight: false
-      },
-      theme: {
-        extend: {
-          colors: {
-            forest: '#234E3D',
-            sage: '#6B9080',
-            terracotta: '#C86D51',
-            soil: '#5C4033',
-            parchment: '#F7F5EE'
-          }
-        }
       }
     };
   </script>
 
-  <!-- Custom Flexbox Layout & Botanical Theme Styles -->
+  <!-- Old Reddit + 4chan (Yotsuba B) Flexbox Stylesheet -->
   <link rel="stylesheet" href="assets/css/style.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Top Header (Flexbox) -->
-    <header class="app-header">
+  <!-- Top Subreddit / Board Strip (old.reddit + 4chan nav) -->
+  <nav class="board-strip" aria-label="Board navigation">
+    <div class="board-strip-left">
+      <span class="strip-label">MY BOARDS:</span>
+      <span class="strip-links">
+        [ <a href="#taskPanelHeading">/gdn/ - task garden</a> /
+        <a href="#addTaskForm">/post/ - new task</a> /
+        <a href="#gardenPanelHeading">/cat/ - garden catalog</a> ]
+      </span>
+    </div>
+    <div class="board-strip-right">
+      <span id="syncStatusBadge" class="sync-pill sync-pill--loading" role="status" aria-live="polite">
+        <span class="sync-dot"></span>
+        <span id="syncStatusText">connecting...</span>
+      </span>
+      <button id="syncNowBtn" type="button" class="btn btn-light btn-sm retro-btn-xs" title="Sync tasks with database">
+        [sync]
+      </button>
+    </div>
+  </nav>
+
+  <!-- Old Reddit Blue Banner Header + Tabs (Flexbox) -->
+  <header class="reddit-header">
+    <div class="reddit-header-top">
       <div class="brand-group">
-        <div class="brand-emblem" aria-hidden="true">
-          <svg viewBox="0 0 36 36" width="28" height="28" fill="none">
-            <path d="M18 31V15" stroke="#234E3D" stroke-width="2.6" stroke-linecap="round" />
-            <path d="M18 18C18 11.5 12 8.5 7 9.5C7.5 15 11.5 18.5 18 18Z" fill="#4E8D6B" />
-            <path d="M18 15C18 9 23.5 6.5 29 7.5C28.5 13 24.5 16 18 15Z" fill="#234E3D" />
-            <circle cx="18" cy="10" r="3" fill="#E9B949" />
+        <div class="snoo-sprout" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
+            <rect x="1" y="1" width="34" height="34" fill="#FFFFFF" stroke="#5F99CF" stroke-width="2" />
+            <path d="M18 30V15" stroke="#117743" stroke-width="2.5" stroke-linecap="square" />
+            <path d="M18 19C18 13 12 10 8 11C8.5 16 12.5 19.5 18 19Z" fill="#789922" />
+            <path d="M18 16C18 10 24 8 28 9C27.5 14 23.5 17 18 16Z" fill="#117743" />
+            <circle cx="18" cy="9" r="3" fill="#FF4500" />
           </svg>
         </div>
-        <div>
-          <h1 class="brand-title mb-0">Task Garden</h1>
-          <p class="brand-subtitle mb-0">Every completed task grows a new plant in your sanctuary.</p>
+        <div class="brand-text">
+          <div class="brand-line">
+            <h1 class="brand-title mb-0">/gdn/ — Task Garden</h1>
+            <span class="brand-tag">r/taskgarden</span>
+          </div>
+          <p class="brand-subtitle mb-0">&gt;complete daily tasks &gt;grow plants in virtual garden &gt;mfw it actually works</p>
         </div>
       </div>
 
-      <div class="header-meta">
-        <span id="syncStatusBadge" class="sync-pill sync-pill--loading" role="status" aria-live="polite">
-          <span class="sync-dot"></span>
-          <span id="syncStatusText">Connecting to database…</span>
-        </span>
-        <button id="syncNowBtn" type="button" class="btn btn-outline-success btn-sm d-inline-flex align-items-center gap-1" title="Sync tasks with database">
-          <i class="bi bi-arrow-repeat"></i>
-          <span>Sync</span>
-        </button>
+      <!-- Old Reddit Style Tab Strip (Filter Controls) -->
+      <div class="reddit-tabs" role="group" aria-label="Filter tasks">
+        <button type="button" class="reddit-tab active" data-filter="all">all</button>
+        <button type="button" class="reddit-tab" data-filter="active">active</button>
+        <button type="button" class="reddit-tab" data-filter="completed">completed</button>
       </div>
-    </header>
+    </div>
+  </header>
 
-    <!-- Summary Metrics Strip (Flexbox) -->
+  <div class="app-shell">
+    <!-- Compact Board Stats Bar (Flexbox) -->
     <section class="stats-strip" aria-label="Daily Progress Summary">
-      <div class="stat-card">
-        <span class="stat-label">Total Tasks</span>
+      <div class="stat-box">
+        <span class="stat-label">Threads (Total):</span>
         <strong id="statTotal" class="stat-value">0</strong>
       </div>
-      <div class="stat-card">
-        <span class="stat-label">Active Seeds</span>
+      <div class="stat-box">
+        <span class="stat-label">Active Seeds:</span>
         <strong id="statActive" class="stat-value">0</strong>
       </div>
-      <div class="stat-card stat-card--highlight">
-        <span class="stat-label">Plants Grown</span>
+      <div class="stat-box stat-box--green">
+        <span class="stat-label">Plants Grown:</span>
         <strong id="statCompleted" class="stat-value">0</strong>
       </div>
-      <div class="stat-card stat-card--progress">
+      <div class="stat-box stat-box--progress">
         <div class="stat-progress-head">
-          <span class="stat-label">Garden Bloom</span>
+          <span class="stat-label">Bloom Progress:</span>
           <span id="statPercent" class="stat-percent">0%</span>
         </div>
-        <div class="progress garden-progress" role="progressbar" aria-label="Garden bloom percentage" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
-          <div id="statProgressBar" class="progress-bar bg-success" style="width: 0%"></div>
+        <div class="progress retro-progress" role="progressbar" aria-label="Garden bloom percentage" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+          <div id="statProgressBar" class="progress-bar" style="width: 0%"></div>
         </div>
       </div>
     </section>
 
     <!-- Main Two-Column Flexbox Workspace -->
     <main class="workspace-flex">
-      <!-- Left Column: Task Manager (Bootstrap Form, Buttons & List) -->
+      <!-- Left Column: Thread List & 4chan-style Post Form (Bootstrap Form, Buttons & List) -->
       <section class="task-panel" aria-labelledby="taskPanelHeading">
-        <div class="panel-header">
-          <div>
-            <h2 id="taskPanelHeading" class="panel-title mb-0">Daily Tasks</h2>
-            <p class="panel-caption mb-0">Add tasks, check them off, and watch your garden flourish.</p>
-          </div>
-          <button type="button" id="clearCompletedBtn" class="btn btn-outline-secondary btn-sm d-none text-nowrap">
-            <i class="bi bi-eraser me-1"></i>Clear Completed
-          </button>
-        </div>
-
-        <!-- Add Task Form (Bootstrap) -->
-        <form id="addTaskForm" class="task-form-card" novalidate>
-          <div class="mb-3">
-            <label for="taskTitle" class="form-label fw-semibold small text-uppercase tracking-wide">New Task</label>
-            <input
-              type="text"
-              class="form-control"
-              id="taskTitle"
-              name="title"
-              placeholder="e.g., Finish database lab report or take a 20-min walk"
-              maxlength="255"
-              required
-            />
-            <div class="invalid-feedback">Please enter a task title.</div>
-          </div>
-
-          <div class="form-row-flex mb-3">
-            <div class="form-col-flex">
-              <label for="taskCategory" class="form-label small fw-medium">Category</label>
-              <select class="form-select form-select-sm" id="taskCategory" name="category">
-                <option value="Study">Study</option>
-                <option value="Work">Work</option>
-                <option value="Health">Health</option>
-                <option value="Personal" selected>Personal</option>
-                <option value="Errands">Errands</option>
-              </select>
+        <div class="section-bar">
+          <h2 id="taskPanelHeading" class="section-title mb-0">[ Daily Task Threads ]</h2>
+          <div class="section-bar-actions">
+            <div class="search-wrap">
+              <input type="search" id="taskSearch" class="form-control form-control-sm retro-input" placeholder="filter threads..." aria-label="Search tasks" />
             </div>
-            <div class="form-col-flex">
-              <label for="taskPlant" class="form-label small fw-medium">Seed / Plant</label>
-              <select class="form-select form-select-sm" id="taskPlant" name="plant_type">
-                <option value="sunflower">Sunflower</option>
-                <option value="lavender">Lavender</option>
-                <option value="tulip">Tulip</option>
-                <option value="fern">Emerald Fern</option>
-                <option value="bonsai">Blossom Bonsai</option>
-                <option value="cactus">Desert Cactus</option>
-              </select>
-            </div>
-            <div class="form-col-flex">
-              <label for="taskPriority" class="form-label small fw-medium">Priority</label>
-              <select class="form-select form-select-sm" id="taskPriority" name="priority">
-                <option value="low">Low</option>
-                <option value="medium" selected>Medium</option>
-                <option value="high">High</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="mb-3">
-            <label for="taskNotes" class="form-label small fw-medium">Notes <span class="text-muted fw-normal">(optional)</span></label>
-            <input
-              type="text"
-              class="form-control form-control-sm"
-              id="taskNotes"
-              name="notes"
-              placeholder="Add helpful details or a reminder..."
-              maxlength="400"
-            />
-          </div>
-
-          <div class="form-actions-flex">
-            <span class="small text-muted">
-              <i class="bi bi-flower1 text-success me-1"></i>Completing this task plants a <strong id="selectedPlantLabel">Sunflower</strong>
-            </span>
-            <button type="submit" id="addTaskSubmitBtn" class="btn btn-success px-4 fw-semibold">
-              <i class="bi bi-plus-lg me-1"></i>Plant Task
+            <button type="button" id="clearCompletedBtn" class="btn btn-outline-danger btn-sm retro-btn d-none text-nowrap">
+              [prune completed]
             </button>
           </div>
-        </form>
-
-        <!-- Filter & Search Bar (Flexbox + Bootstrap) -->
-        <div class="task-toolbar">
-          <div class="btn-group btn-group-sm" role="group" aria-label="Filter tasks">
-            <button type="button" class="btn btn-outline-success active" data-filter="all">All</button>
-            <button type="button" class="btn btn-outline-success" data-filter="active">Active</button>
-            <button type="button" class="btn btn-outline-success" data-filter="completed">Completed</button>
-          </div>
-          <div class="search-wrap">
-            <i class="bi bi-search search-icon"></i>
-            <input type="search" id="taskSearch" class="form-control form-control-sm" placeholder="Search tasks..." aria-label="Search tasks" />
-          </div>
         </div>
 
-        <!-- Task List Container -->
-        <div id="taskList" class="task-list" aria-live="polite"></div>
+        <!-- 4chan-Style Post Form using Bootstrap Form Controls & Buttons -->
+        <form id="addTaskForm" class="post-form-box" novalidate>
+          <div class="post-form-banner">Start a New Task Thread</div>
 
-        <!-- Empty State -->
-        <div id="taskEmptyState" class="empty-state d-none">
-          <div class="empty-state-icon" aria-hidden="true">🌱</div>
-          <h3 class="h6 fw-semibold mb-1">No tasks here yet</h3>
-          <p class="small text-muted mb-0">Add your first daily task above to sow a seed for your garden.</p>
-        </div>
-      </section>
-
-      <!-- Right Column: Virtual Garden (Tailwind CSS Utility Classes & Growth Transitions) -->
-      <section class="garden-panel" aria-labelledby="gardenPanelHeading">
-        <div
-          id="gardenCanvas"
-          class="relative overflow-hidden rounded-3xl border border-emerald-900/15 bg-gradient-to-b from-sky-100 via-emerald-50 to-amber-50/70 p-6 shadow-sm transition-all duration-700 ease-out flex flex-col justify-between min-h-[540px]"
-        >
-          <!-- Decorative Sun & Soft Clouds (Tailwind utilities) -->
-          <div class="pointer-events-none absolute -top-8 -right-8 h-36 w-36 rounded-full bg-amber-300/45 blur-2xl transition-all duration-1000" id="gardenSunGlow"></div>
-          <div class="pointer-events-none absolute top-6 right-8 h-12 w-12 rounded-full bg-gradient-to-br from-amber-200 to-amber-400 shadow-lg shadow-amber-300/50 ring-4 ring-amber-100/70 transition-transform duration-700" id="gardenSun"></div>
-
-          <!-- Garden Header -->
-          <div class="relative z-10 flex flex-wrap items-start justify-between gap-3 mb-5">
-            <div>
-              <span class="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-emerald-900 ring-1 ring-emerald-900/10 backdrop-blur-sm mb-2">
-                <span class="inline-block h-2 w-2 rounded-full bg-emerald-500"></span>
-                <span id="gardenStageBadge">Seedling Bed</span>
-              </span>
-              <h2 id="gardenPanelHeading" class="panel-title text-emerald-950 mb-0">Your Virtual Garden</h2>
-              <p class="text-sm text-emerald-900/70 mb-0" id="gardenSubtitle">
-                Complete a task on the left to sprout your first plant.
-              </p>
+          <div class="post-form-row">
+            <label for="taskTitle" class="post-form-label">Subject</label>
+            <div class="post-form-field">
+              <input
+                type="text"
+                class="form-control form-control-sm retro-input"
+                id="taskTitle"
+                name="title"
+                placeholder="e.g., Finish database lab report or take a 20-min walk"
+                maxlength="255"
+                required
+              />
+              <div class="invalid-feedback">Subject (task title) is required.</div>
             </div>
           </div>
 
-          <!-- Garden Plot / Plant Grid (Flexbox + Tailwind transitions) -->
-          <div class="relative z-10 flex-1 flex flex-col justify-end">
-            <!-- Empty Garden Hint -->
-            <div
-              id="gardenEmptyState"
-              class="my-auto flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-emerald-800/20 bg-white/55 px-6 py-10 text-center backdrop-blur-sm transition-all duration-500"
-            >
-              <div class="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-2xl shadow-inner">
-                🪴
-              </div>
-              <p class="text-base font-semibold text-emerald-950 mb-1">Fresh soil, ready for growth</p>
-              <p class="text-sm text-emerald-900/70 max-w-xs mb-0">
-                Check off any task to grow a new potted plant. Click any blooming plant to see the task that grew it.
-              </p>
-            </div>
-
-            <!-- Plants Flex Bed -->
-            <div
-              id="gardenBed"
-              class="flex flex-wrap items-end justify-start gap-4 py-4 min-h-[220px]"
-              aria-live="polite"
-            ></div>
-
-            <!-- Garden Soil Shelf -->
-            <div class="mt-2 rounded-2xl bg-gradient-to-b from-amber-800/90 to-stone-900 p-3 shadow-inner ring-1 ring-amber-950/30">
-              <div class="flex items-center justify-between text-xs font-medium text-amber-100/90 px-1">
-                <span id="gardenPlantSummary">0 plants thriving</span>
-                <span id="gardenSpeciesSummary">6 varieties available</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <!-- Bootstrap Modal: Edit Task -->
-  <div class="modal fade" id="editTaskModal" tabindex="-1" aria-labelledby="editTaskModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content border-0 shadow-lg">
-        <form id="editTaskForm" novalidate>
-          <div class="modal-header border-bottom-0 pb-0">
-            <h3 class="modal-title fs-5 fw-bold" id="editTaskModalLabel">Edit Task</h3>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-          <div class="modal-body">
-            <input type="hidden" id="editTaskId" />
-            <div class="mb-3">
-              <label for="editTaskTitle" class="form-label fw-semibold small">Task Title</label>
-              <input type="text" class="form-control" id="editTaskTitle" required maxlength="255" />
-              <div class="invalid-feedback">Please enter a task title.</div>
-            </div>
-            <div class="mb-3">
-              <label for="editTaskNotes" class="form-label fw-semibold small">Notes</label>
-              <textarea class="form-control" id="editTaskNotes" rows="2" maxlength="400"></textarea>
-            </div>
-            <div class="form-row-flex mb-3">
+          <div class="post-form-row">
+            <label class="post-form-label">Options</label>
+            <div class="post-form-field form-row-flex">
               <div class="form-col-flex">
-                <label for="editTaskCategory" class="form-label fw-semibold small">Category</label>
-                <select class="form-select form-select-sm" id="editTaskCategory">
+                <select class="form-select form-select-sm retro-input" id="taskCategory" name="category" aria-label="Category">
                   <option value="Study">Study</option>
                   <option value="Work">Work</option>
                   <option value="Health">Health</option>
-                  <option value="Personal">Personal</option>
+                  <option value="Personal" selected>Personal</option>
                   <option value="Errands">Errands</option>
                 </select>
               </div>
               <div class="form-col-flex">
-                <label for="editTaskPlant" class="form-label fw-semibold small">Plant Variety</label>
-                <select class="form-select form-select-sm" id="editTaskPlant">
+                <select class="form-select form-select-sm retro-input" id="taskPlant" name="plant_type" aria-label="Plant Variety">
                   <option value="sunflower">Sunflower</option>
                   <option value="lavender">Lavender</option>
                   <option value="tulip">Tulip</option>
@@ -305,24 +160,179 @@
                 </select>
               </div>
               <div class="form-col-flex">
-                <label for="editTaskPriority" class="form-label fw-semibold small">Priority</label>
-                <select class="form-select form-select-sm" id="editTaskPriority">
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
+                <select class="form-select form-select-sm retro-input" id="taskPriority" name="priority" aria-label="Priority">
+                  <option value="low">Low Priority</option>
+                  <option value="medium" selected>Med Priority</option>
+                  <option value="high">High Priority</option>
                 </select>
               </div>
             </div>
-            <div class="form-check form-switch">
-              <input class="form-check-input" type="checkbox" role="switch" id="editTaskCompleted" />
-              <label class="form-check-label small" for="editTaskCompleted">Mark as completed (grows plant in garden)</label>
+          </div>
+
+          <div class="post-form-row">
+            <label for="taskNotes" class="post-form-label">Comment</label>
+            <div class="post-form-field">
+              <input
+                type="text"
+                class="form-control form-control-sm retro-input"
+                id="taskNotes"
+                name="notes"
+                placeholder=">greentext notes or reminder (optional)"
+                maxlength="400"
+              />
             </div>
           </div>
-          <div class="modal-footer border-top-0 pt-0">
-            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" class="btn btn-success fw-semibold">
-              <i class="bi bi-check2 me-1"></i>Save Changes
+
+          <div class="post-form-footer">
+            <span class="greentext-hint">
+              &gt;completing this thread plants: <strong id="selectedPlantLabel">Sunflower</strong>
+            </span>
+            <button type="submit" id="addTaskSubmitBtn" class="btn btn-primary btn-sm retro-submit-btn">
+              Post Task
             </button>
+          </div>
+        </form>
+
+        <!-- Task List Container -->
+        <div id="taskList" class="task-list" aria-live="polite"></div>
+
+        <!-- Empty State -->
+        <div id="taskEmptyState" class="empty-state d-none">
+          <p class="mb-1 fw-bold" style="color:#0F0C5D;">404 — No threads found on /gdn/</p>
+          <p class="mb-0 greentext">&gt;be me &gt;no tasks posted yet &gt;use the form above to sow a seed</p>
+        </div>
+      </section>
+
+      <!-- Right Column: Virtual Garden Catalog (Tailwind CSS Utility Classes & Growth Transitions) -->
+      <section class="garden-panel" aria-labelledby="gardenPanelHeading">
+        <div
+          id="gardenCanvas"
+          class="relative overflow-hidden border border-[#B7C5D9] bg-[#D6DAF0] p-3 transition-all duration-700 ease-out flex flex-col justify-between min-h-[520px]"
+        >
+          <!-- Catalog Header Bar (4chan / old.reddit sidebar box style) -->
+          <div class="border-b border-[#B7C5D9] pb-2 mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 id="gardenPanelHeading" class="text-[15px] font-bold text-[#AF0A0F] mb-0 leading-tight">
+                  /gdn/ — Virtual Garden Catalog
+                </h2>
+                <span id="gardenStageBadge" class="inline-block border border-[#5F99CF] bg-[#CEE3F8] px-1.5 py-0.5 text-[11px] font-bold text-[#0F0C5D]">
+                  Seedling Bed
+                </span>
+              </div>
+              <p class="text-[12px] text-[#789922] font-mono mb-0 mt-0.5" id="gardenSubtitle">
+                &gt;complete a task on the left to sprout your first plant
+              </p>
+            </div>
+            <!-- Retro Sun Indicator (Tailwind transition) -->
+            <div
+              id="gardenSun"
+              class="h-7 w-7 border border-[#CC8400] bg-[#FFCC33] flex items-center justify-center text-[12px] font-bold text-[#800000] transition-transform duration-700"
+              title="Garden Sunlight Level"
+            >
+              ☀
+            </div>
+          </div>
+
+          <!-- Garden Catalog Grid (Flexbox + Tailwind growth transitions) -->
+          <div class="flex-1 flex flex-col justify-between">
+            <!-- Empty Garden Hint -->
+            <div
+              id="gardenEmptyState"
+              class="my-auto flex flex-col items-center justify-center border border-dashed border-[#8E9DC5] bg-[#EEF2FF] px-4 py-8 text-center transition-all duration-500"
+            >
+              <p class="text-[13px] font-bold text-[#0F0C5D] mb-1">[ Garden Catalog Empty ]</p>
+              <p class="text-[12px] text-[#789922] font-mono max-w-xs mb-0">
+                &gt;fresh soil ready<br />
+                &gt;check off a task to grow a potted plant<br />
+                &gt;click any blooming tile to inspect its thread
+              </p>
+            </div>
+
+            <!-- Plants Flex Catalog Bed -->
+            <div
+              id="gardenBed"
+              class="flex flex-wrap items-end justify-start gap-2.5 py-2 min-h-[240px]"
+              aria-live="polite"
+            ></div>
+
+            <!-- Classic Imageboard Soil/Footer Strip -->
+            <div class="mt-3 border border-[#8E9DC5] bg-[#EEF2FF] px-2.5 py-1.5 font-mono text-[11px] text-[#0F0C5D] flex items-center justify-between">
+              <span id="gardenPlantSummary">0 plants thriving</span>
+              <span id="gardenSpeciesSummary" class="text-[#117743] font-bold">6 varieties available</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Classic Footer -->
+    <footer class="retro-footer">
+      <span>All tasks stored in localStorage &amp; synced via AJAX to PHP/DB backend.</span>
+      <span>•</span>
+      <span>Style: old.reddit × 4chan Yotsuba B</span>
+    </footer>
+  </div>
+
+  <!-- Bootstrap Modal: Edit Task -->
+  <div class="modal fade" id="editTaskModal" tabindex="-1" aria-labelledby="editTaskModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content retro-modal">
+        <form id="editTaskForm" novalidate>
+          <div class="modal-header retro-modal-header">
+            <h3 class="modal-title fs-6 fw-bold" id="editTaskModalLabel">[ Edit Task Thread ]</h3>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" id="editTaskId" />
+            <div class="mb-2">
+              <label for="editTaskTitle" class="form-label fw-bold small mb-1">Subject</label>
+              <input type="text" class="form-control form-control-sm retro-input" id="editTaskTitle" required maxlength="255" />
+              <div class="invalid-feedback">Please enter a task title.</div>
+            </div>
+            <div class="mb-2">
+              <label for="editTaskNotes" class="form-label fw-bold small mb-1">Comment</label>
+              <textarea class="form-control form-control-sm retro-input" id="editTaskNotes" rows="2" maxlength="400"></textarea>
+            </div>
+            <div class="form-row-flex mb-2">
+              <div class="form-col-flex">
+                <label for="editTaskCategory" class="form-label fw-bold small mb-1">Board / Category</label>
+                <select class="form-select form-select-sm retro-input" id="editTaskCategory">
+                  <option value="Study">Study</option>
+                  <option value="Work">Work</option>
+                  <option value="Health">Health</option>
+                  <option value="Personal">Personal</option>
+                  <option value="Errands">Errands</option>
+                </select>
+              </div>
+              <div class="form-col-flex">
+                <label for="editTaskPlant" class="form-label fw-bold small mb-1">Plant Variety</label>
+                <select class="form-select form-select-sm retro-input" id="editTaskPlant">
+                  <option value="sunflower">Sunflower</option>
+                  <option value="lavender">Lavender</option>
+                  <option value="tulip">Tulip</option>
+                  <option value="fern">Emerald Fern</option>
+                  <option value="bonsai">Blossom Bonsai</option>
+                  <option value="cactus">Desert Cactus</option>
+                </select>
+              </div>
+              <div class="form-col-flex">
+                <label for="editTaskPriority" class="form-label fw-bold small mb-1">Priority</label>
+                <select class="form-select form-select-sm retro-input" id="editTaskPriority">
+                  <option value="low">low</option>
+                  <option value="medium">medium</option>
+                  <option value="high">high</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-check mt-2">
+              <input class="form-check-input" type="checkbox" id="editTaskCompleted" />
+              <label class="form-check-label small" for="editTaskCompleted">Mark completed (grows plant in /gdn/ catalog)</label>
+            </div>
+          </div>
+          <div class="modal-footer retro-modal-footer">
+            <button type="button" class="btn btn-light btn-sm retro-btn" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary btn-sm retro-submit-btn">Save Edit</button>
           </div>
         </form>
       </div>
@@ -332,21 +342,21 @@
   <!-- Bootstrap Modal: Delete Confirmation -->
   <div class="modal fade" id="deleteTaskModal" tabindex="-1" aria-labelledby="deleteTaskModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-sm">
-      <div class="modal-content border-0 shadow-lg">
-        <div class="modal-header border-bottom-0 pb-0">
-          <h3 class="modal-title fs-5 fw-bold text-danger" id="deleteTaskModalLabel">Delete Task?</h3>
+      <div class="modal-content retro-modal">
+        <div class="modal-header retro-modal-header">
+          <h3 class="modal-title fs-6 fw-bold text-danger" id="deleteTaskModalLabel">[ Delete Post? ]</h3>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
-          <p class="small text-muted mb-1">You are about to remove:</p>
-          <p id="deleteTaskTitlePreview" class="fw-semibold mb-2"></p>
-          <p id="deletePlantWarning" class="small text-warning-emphasis bg-warning-subtle rounded p-2 mb-0 d-none">
-            <i class="bi bi-exclamation-triangle me-1"></i>This will also remove its grown plant from your garden.
+          <p class="small mb-1">Delete thread:</p>
+          <p id="deleteTaskTitlePreview" class="fw-bold mb-2" style="color:#0F0C5D;"></p>
+          <p id="deletePlantWarning" class="small text-danger bg-white border border-danger-subtle p-2 mb-0 d-none">
+            &gt;Warning: This will also prune its grown plant from /gdn/.
           </p>
         </div>
-        <div class="modal-footer border-top-0 pt-0">
-          <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancel</button>
-          <button type="button" id="confirmDeleteBtn" class="btn btn-danger btn-sm fw-semibold">Delete Task</button>
+        <div class="modal-footer retro-modal-footer">
+          <button type="button" class="btn btn-light btn-sm retro-btn" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" id="confirmDeleteBtn" class="btn btn-danger btn-sm retro-btn-danger">Delete</button>
         </div>
       </div>
     </div>
@@ -355,16 +365,17 @@
   <!-- Bootstrap Modal: Plant Inspection -->
   <div class="modal fade" id="plantDetailModal" tabindex="-1" aria-labelledby="plantDetailModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-sm">
-      <div class="modal-content border-0 shadow-lg text-center">
-        <div class="modal-header border-bottom-0 pb-0 justify-content-end">
+      <div class="modal-content retro-modal">
+        <div class="modal-header retro-modal-header">
+          <span class="small fw-bold" style="color:#0F0C5D;">[ Plant Thread Details ]</span>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
-        <div class="modal-body pt-0 pb-4 px-4">
-          <div id="plantDetailIllustration" class="mx-auto mb-3 flex h-28 w-28 items-center justify-center rounded-2xl bg-emerald-50 ring-1 ring-emerald-900/10"></div>
-          <span id="plantDetailSpecies" class="badge text-bg-success mb-2">Sunflower</span>
-          <h3 id="plantDetailModalLabel" class="h5 fw-bold mb-1">Task Title</h3>
-          <p id="plantDetailNotes" class="small text-muted mb-2"></p>
-          <p id="plantDetailMeta" class="small text-secondary mb-0"></p>
+        <div class="modal-body text-center">
+          <div id="plantDetailIllustration" class="mx-auto mb-2 flex h-24 w-24 items-center justify-center border border-[#B7C5D9] bg-[#EEF2FF]"></div>
+          <span id="plantDetailSpecies" class="badge rounded-0 mb-2" style="background:#117743;">Sunflower</span>
+          <h3 id="plantDetailModalLabel" class="fs-6 fw-bold mb-1" style="color:#0F0C5D;">Task Title</h3>
+          <p id="plantDetailNotes" class="small greentext mb-2"></p>
+          <p id="plantDetailMeta" class="small text-muted font-monospace mb-0"></p>
         </div>
       </div>
     </div>
@@ -372,10 +383,10 @@
 
   <!-- Toast Notification Container (Bootstrap) -->
   <div class="toast-container position-fixed bottom-0 end-0 p-3">
-    <div id="appToast" class="toast align-items-center text-bg-dark border-0" role="status" aria-live="polite" aria-atomic="true">
+    <div id="appToast" class="toast align-items-center retro-toast" role="status" aria-live="polite" aria-atomic="true">
       <div class="d-flex">
-        <div id="appToastBody" class="toast-body small"></div>
-        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        <div id="appToastBody" class="toast-body small font-monospace"></div>
+        <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
       </div>
     </div>
   </div>

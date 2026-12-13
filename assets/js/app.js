@@ -454,64 +454,75 @@
     dom.taskEmptyState.classList.add('d-none');
 
     const fragment = document.createDocumentFragment();
-    for (const task of visibleTasks) {
+    visibleTasks.forEach((task, index) => {
       const plantInfo = getPlantInfo(task.plant_type);
-      const priorityClass = `meta-chip--${task.priority || 'medium'}`;
+      const priorityClass = `post-tag--${task.priority || 'medium'}`;
       const item = document.createElement('article');
       item.className = `task-item${task.completed ? ' task-item--completed' : ''}`;
       item.dataset.taskId = String(task.id);
 
+      const formattedNotes = task.notes
+        ? (task.notes.startsWith('>') ? task.notes : `>${task.notes}`)
+        : '';
+
       item.innerHTML = `
-        <div class="task-item-main">
+        <div class="task-vote-rail">
+          <span class="task-rank">${index + 1}</span>
           <button
             type="button"
             class="task-check-btn"
             data-action="toggle"
             data-id="${task.id}"
+            title="${task.completed ? 'Uncomplete task' : 'Complete task & grow plant'}"
             aria-label="${task.completed ? 'Mark task as active' : 'Complete task and grow plant'}"
             aria-pressed="${task.completed ? 'true' : 'false'}"
           >
-            ${task.completed ? '<i class="bi bi-check-lg" style="font-size:0.85rem;"></i>' : ''}
+            ${task.completed ? '✓' : '▲'}
           </button>
-          <div class="task-content">
-            <div class="task-title">${escapeHtml(task.title)}</div>
-            ${task.notes ? `<div class="task-notes">${escapeHtml(task.notes)}</div>` : ''}
-            <div class="task-meta">
-              <span class="meta-chip">${escapeHtml(task.category)}</span>
-              <span class="meta-chip ${priorityClass}">${escapeHtml(task.priority)}</span>
-              <span class="meta-chip">
-                <i class="bi bi-flower1"></i>
-                ${escapeHtml(plantInfo.label)}
-              </span>
-            </div>
-          </div>
         </div>
-        <div class="task-actions">
-          <button
-            type="button"
-            class="btn btn-outline-secondary btn-sm"
-            data-action="edit"
-            data-id="${task.id}"
-            title="Edit task"
-            aria-label="Edit ${escapeHtml(task.title)}"
-          >
-            <i class="bi bi-pencil"></i>
-          </button>
-          <button
-            type="button"
-            class="btn btn-outline-danger btn-sm"
-            data-action="delete"
-            data-id="${task.id}"
-            title="Delete task"
-            aria-label="Delete ${escapeHtml(task.title)}"
-          >
-            <i class="bi bi-trash"></i>
-          </button>
+        <div class="task-body">
+          <div class="post-header-line">
+            <span class="post-subject">${escapeHtml(task.title)}</span>
+            <span class="post-anon">Anonymous</span>
+            <span class="post-no">No.${escapeHtml(task.id)}</span>
+            <span class="post-tag">/${escapeHtml(task.category.toLowerCase())}/</span>
+            <span class="post-tag ${priorityClass}">[${escapeHtml(task.priority)}]</span>
+            <span class="post-tag">[${escapeHtml(plantInfo.label)}]</span>
+          </div>
+          ${formattedNotes ? `<div class="post-comment">${escapeHtml(formattedNotes)}</div>` : ''}
+          <div class="post-actions-row">
+            <button
+              type="button"
+              class="btn btn-outline-primary btn-sm retro-action-btn"
+              data-action="toggle"
+              data-id="${task.id}"
+            >
+              ${task.completed ? '[unplant]' : '[complete & grow]'}
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline-secondary btn-sm retro-action-btn"
+              data-action="edit"
+              data-id="${task.id}"
+              aria-label="Edit ${escapeHtml(task.title)}"
+            >
+              [edit]
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline-danger btn-sm retro-action-btn"
+              data-action="delete"
+              data-id="${task.id}"
+              aria-label="Delete ${escapeHtml(task.title)}"
+            >
+              [delete]
+            </button>
+          </div>
         </div>
       `;
 
       fragment.appendChild(item);
-    }
+    });
 
     dom.taskList.appendChild(fragment);
   }
@@ -525,16 +536,16 @@
 
     // Update Garden Atmosphere & Stage Badge using Tailwind classes
     let stageLabel = 'Seedling Bed';
-    let subtitle = 'Complete a task on the left to sprout your first plant.';
+    let subtitle = '>complete a task on the left to sprout your first plant';
     if (count >= 1 && count < 3) {
       stageLabel = 'Sprouting Patch';
-      subtitle = 'Your garden is coming alive — keep completing tasks to expand it!';
+      subtitle = '>plants are sprouting >keep clearing threads to grow /gdn/';
     } else if (count >= 3 && count < 6) {
-      stageLabel = 'Blooming Terrace';
-      subtitle = 'A thriving collection of plants grown from your completed tasks.';
+      stageLabel = 'Blooming Board';
+      subtitle = '>catalog filling up nicely >based productivity';
     } else if (count >= 6) {
       stageLabel = 'Botanical Sanctuary';
-      subtitle = 'Incredible momentum! Your daily garden is in full bloom.';
+      subtitle = '>full bloom achieved >certified /gdn/ master';
     }
 
     dom.gardenStageBadge.textContent = stageLabel;
@@ -575,28 +586,28 @@
         plantBtn = document.createElement('button');
         plantBtn.type = 'button';
         plantBtn.dataset.plantTaskId = String(taskId);
-        // Initial pre-growth state using Tailwind CSS utility classes & transitions
+        // Initial pre-growth state using Tailwind CSS utility classes & transitions (4chan catalog tile)
         plantBtn.className = [
           'group relative flex flex-col items-center justify-end',
-          'w-28 rounded-2xl bg-white/70 px-2 pt-3 pb-2 text-center',
-          'ring-1 ring-emerald-900/10 shadow-sm backdrop-blur-sm',
-          'cursor-pointer border-0',
+          'w-28 border border-[#B7C5D9] bg-[#EEF2FF] px-2 pt-2 pb-1.5 text-center',
+          'cursor-pointer',
           'transition-all duration-700 ease-out transform',
-          'hover:-translate-y-1.5 hover:bg-white hover:shadow-md',
+          'hover:-translate-y-1 hover:bg-white hover:border-[#5F99CF]',
           knownGrownIds.has(taskId)
             ? 'opacity-100 scale-100 translate-y-0'
             : 'opacity-0 scale-50 translate-y-6'
         ].join(' ');
 
         plantBtn.innerHTML = `
+          <span class="self-end font-mono text-[10px] text-[#555]">No.${taskId}</span>
           <div class="transition-transform duration-500 ease-out group-hover:scale-105" data-plant-svg>
-            ${getPlantSvg(task.plant_type, 82)}
+            ${getPlantSvg(task.plant_type, 74)}
           </div>
-          <span class="mt-1 w-full truncate text-xs font-semibold text-emerald-950" data-plant-title>
+          <span class="mt-1 w-full truncate text-[11px] font-bold text-[#0F0C5D]" data-plant-title>
             ${escapeHtml(task.title)}
           </span>
-          <span class="text-[11px] font-medium ${plantInfo.accent}" data-plant-species>
-            ${escapeHtml(plantInfo.label)}
+          <span class="font-mono text-[10px] font-bold text-[#117743]" data-plant-species>
+            [${escapeHtml(plantInfo.label)}]
           </span>
         `;
 
@@ -619,10 +630,10 @@
         const titleSlot = plantBtn.querySelector('[data-plant-title]');
         const speciesSlot = plantBtn.querySelector('[data-plant-species]');
         if (plantBtn.dataset.plantType !== task.plant_type) {
-          svgSlot.innerHTML = getPlantSvg(task.plant_type, 82);
+          svgSlot.innerHTML = getPlantSvg(task.plant_type, 74);
         }
         titleSlot.textContent = task.title;
-        speciesSlot.textContent = plantInfo.label;
+        speciesSlot.textContent = `[${plantInfo.label}]`;
       }
 
       plantBtn.dataset.plantType = task.plant_type;
@@ -671,7 +682,9 @@
     dom.plantDetailIllustration.innerHTML = getPlantSvg(task.plant_type, 92);
     dom.plantDetailSpecies.textContent = plantInfo.label;
     dom.plantDetailTitle.textContent = task.title;
-    dom.plantDetailNotes.textContent = task.notes || 'No extra notes recorded for this task.';
+    dom.plantDetailNotes.textContent = task.notes
+      ? (task.notes.startsWith('>') ? task.notes : `>${task.notes}`)
+      : '>no comment posted for this thread';
 
     const completedDate = task.completed_at
       ? new Date(task.completed_at.replace(' ', 'T') + (task.completed_at.includes('T') ? '' : 'Z')).toLocaleString()
