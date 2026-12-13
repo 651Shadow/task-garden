@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/tasks.php": {
+      "runtime": "vercel-php@0.9.0"
+    }
+  }
+}

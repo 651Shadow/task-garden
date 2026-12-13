@@ -8,7 +8,8 @@ function get_db_connection(): array
         return $cached;
     }
 
-    $driverPreference = getenv('TASK_GARDEN_DB') ?: 'auto';
+    $isVercel = (bool) getenv('VERCEL');
+    $driverPreference = getenv('TASK_GARDEN_DB') ?: ($isVercel && !getenv('MYSQL_HOST') ? 'sqlite' : 'auto');
     $mysqlHost = getenv('MYSQL_HOST') ?: '127.0.0.1';
     $mysqlPort = getenv('MYSQL_PORT') ?: '3306';
     $mysqlDb   = preg_replace('/[^a-zA-Z0-9_]/', '', getenv('MYSQL_DATABASE') ?: 'task_garden') ?: 'task_garden';
@@ -49,7 +50,9 @@ function get_db_connection(): array
         }
     }
 
-    $dataDir = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'data';
+    $dataDir = $isVercel
+        ? sys_get_temp_dir()
+        : dirname(__DIR__) . DIRECTORY_SEPARATOR . 'data';
     if (!is_dir($dataDir)) {
         mkdir($dataDir, 0775, true);
     }
